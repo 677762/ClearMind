@@ -131,6 +131,7 @@ internal static partial class Program
             Check(new Storage(s.Root).List().Count==0 && File.Exists(file));
         });
         MoreTests();
+        ExtraChecks(args);
         Console.WriteLine($"Passed {passed}, failed {failed}");
         return failed == 0 ? 0 : 1;
     }
