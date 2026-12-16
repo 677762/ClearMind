@@ -1,50 +1,59 @@
 # 净空 ClearMind
 
-[![Windows](https://github.com/677762/ClearMind/actions/workflows/windows.yml/badge.svg)](https://github.com/677762/ClearMind/actions/workflows/windows.yml)
+[![Windows 测试](https://github.com/677762/ClearMind/actions/workflows/windows.yml/badge.svg)](https://github.com/677762/ClearMind/actions/workflows/windows.yml)
 
-面向 Windows 11 x64 的本地磁盘工具箱。找出占空间的文件，了解可能的用途，自己决定保留哪些。
+Windows 11 x64 本地磁盘工具。可以先看哪个文件夹最占空间，再了解具体文件的用途。只有“磁盘清理”页可以发起删除，范围限定在两类过期文件。
 
-**[下载 v0.1 试用包](https://github.com/677762/ClearMind/releases/download/v0.1.0-preview.1/ClearMind-v0.1.0-preview.1-win-x64.zip)**　·　[发布页与校验值](https://github.com/677762/ClearMind/releases/tag/v0.1.0-preview.1)　·　[使用说明](docs/guide.md)　·　[验收记录](docs/acceptance.md)
+**[下载 Windows 便携包](https://github.com/677762/ClearMind/releases/download/v0.1.0-preview.2/ClearMind-v0.1.0-preview.2-win-x64.zip)**　·　[预发布页与 SHA-256](https://github.com/677762/ClearMind/releases/tag/v0.1.0-preview.2)　·　[使用说明](docs/guide.md)　·　[14 项验收记录](docs/acceptance.md)
 
-解压后双击 `ClearMind.exe`。无需安装 .NET、登录或联网。程序尚未签名，当前为预发布版。首次打开只显示本地应用数据所在盘的容量。
+解压后双击 `ClearMind.exe`。无需安装 .NET、登录或联网。v0.1.0-preview.2 尚未签名。遇到未知发布者提示，请先依照[使用说明](docs/guide.md)核对来源和校验值。
 
-![净空主窗口，磁盘容量使用演示值](docs/home.png)
+![净空首页，显示一块磁盘的容量和三个工具入口](docs/home.png)
 
-## 从哪里开始
+## 第一次使用
 
-| 想做什么 | 入口 | 能得到什么 |
+1. 从“空间分析”选择本机文件夹，查看第一层子文件夹排行和整个目录中的大文件 Top 20。可随时停止并查看部分结果。
+2. 点“鉴定此文件”或拖入单个文件，查看用途、判断依据和删除影响。可以在资源管理器中定位文件，自行决定怎么处理。
+3. 点“开始扫描”，展开候选和不可选清单。默认一项都不勾选。核对后可按 Esc 退出确认框，重新扫描会清空选择。
+
+<details>
+<summary>查看空间分析和文件鉴定的界面</summary>
+
+![第一层子文件夹按总大小排行](docs/folders.png)
+
+![所选目录内的大文件排行](docs/files.png)
+
+![鉴定光盘镜像时仅解释用途和影响](docs/inspect.png)
+
+</details>
+
+## 哪些文件可以清理
+
+| 当前用户目录的第一层 | 距最后修改至少 | 建议保留的情形 |
 | --- | --- | --- |
-| 看看有没有旧临时文件 | 磁盘清理 → 开始扫描 | 分组清单，展开可查看完整路径、大小、最后修改时间、入选依据和影响 |
-| 找出占空间的文件 | 空间分析 → 选择文件夹 | 当前文件夹及子目录中最大的 20 个文件，可停止、定位 |
-| 对文件用途没把握 | 文件鉴定 → 选择或拖入一个文件 | 根据路径和属性说明用途与删除影响。无法识别时建议保留 |
-| 保护文件夹或关闭历史 | 设置 | 添加文件或目录保护，管理本机批次汇总 |
+| `%LOCALAPPDATA%\Temp\*.tmp` | 14 个完整日 | 正在安装、恢复工作或不确定文件用途 |
+| `%LOCALAPPDATA%\CrashDumps\*.dmp` | 30 个完整日 | 还在排查闪退或准备提交诊断材料 |
 
-## 清理边界
+只扫描上述目录的第一层，跳过链接、多硬链接、仅在线文件和受保护项目。没有符合条件的文件时，也能使用空间分析和文件鉴定。设置页可以关闭或清空本机汇总。旧版本已有的保护路径仍生效。
 
-只检查当前用户下列目录的第一层，不递归清理，不删除文件夹。
+![勾选旧临时文件并保留崩溃转储的示例](docs/selection.png)
 
-| 路径 | 最短保留期 | 仍需保留的情形 |
-| --- | --- | --- |
-| `%LOCALAPPDATA%\Temp\*.tmp` | 14 个完整日 | 正在安装、恢复文档或不确定临时数据是否有用 |
-| `%LOCALAPPDATA%\CrashDumps\*.dmp` | 30 个完整日 | 还在排查崩溃或准备提交诊断记录 |
+**点击“永久删除 N 项”后不经过回收站。** 每次确认仅适用于已核对的这一批。逐项复核时，文件已变化、正在使用或无法确认身份都会跳过。停止后，已经完成的删除无法撤销。清理记录只存时间、规则版本、数量和空间汇总。界面截图使用虚构数据。
 
-所有候选默认不选。勾选后点“核对并清理”只打开确认框。**永久删除不经过回收站**。可按 Esc 取消，或返回清单继续核对。只想预览时可用 `ClearMind.exe --scan` 启动。
+## 代码与测试
 
-![用虚构样本演示仅选择临时文件，保留崩溃转储](docs/selection.png)
+- [ClearMind.App](src/ClearMind.App) 使用 WPF 和 MVVM，提供导航、清单、确认框、结果和只读工具。
+- [ClearMind.Core](src/ClearMind.Core) 负责扫描、鉴定、空间分析与本机存储。两个判断入口共用[内置规则](src/ClearMind.Core/Rules.json)。
+- [ClearMind.Execution](src/ClearMind.Execution) 仅接受本次确认的批次，通过同一个文件句柄复核并标记删除。[编译检查](build/DeleteGuard)会在界面层与核心层拦截受限的删除接口。
+- [独立测试工程](tests/ClearMind.Tests) 在 `artifacts/tests` 下创建隔离样本。[Windows 工作流](.github/workflows/windows.yml) 另外验证真实符号链接、云占位文件、十万文件目录和解压后的程序。演示数据、测试工具和测试目录入口均不进入试用包。
 
-扫描和鉴定共用[规则](src/ClearMind/Core/Catalog.cs)。确认后按本次清单逐项检查目录、文件标识、属性、大小、时间和当前保护设置。[执行逻辑](src/ClearMind/Core/Disposition.cs)通过同一文件句柄检查和处理。无法验证、已变化或被占用的项目会跳过。大文件排行和鉴定页均无删除按钮。
-
-记录仅保存在本机，支持关闭与清空。程序不自动清内存、不改注册表、不安装服务。
-
-## 构建与测试
-
-在 Windows x64 上安装 .NET 10 SDK 后，从仓库根目录运行以下命令。首次还原依赖需要访问 NuGet。
+在 Windows x64、.NET 10 SDK 环境中，从仓库根目录运行以下命令。首次还原依赖需要访问 NuGet。
 
 ```text
 dotnet run --project tests/ClearMind.Tests -c Release
-dotnet publish src/ClearMind -c Release -p:PublishProfile=Portable -o artifacts/portable
+dotnet publish src/ClearMind.App -c Release -p:PublishProfile=Portable -o artifacts/portable
 ```
 
-测试在 `artifacts/tests` 下创建独立样本，包含硬链接、目录联接和实际删除验证。支持创建符号链接的环境可追加 `-- --require-symlinks`。Windows 工作流会运行这组额外测试。测试程序、演示数据与测试参数均不随便携程序分发。
+要构建只读版，可在发布命令中加 `-p:ReadOnlyBuild=true`。使用 `-p:DemoMode=true` 可生成虚构数据演示版。这两个版本都不引用执行模块，请分别输出到新的目录。常规版本也支持以 `ClearMind.exe --scan` 进入只读会话。
 
-技术栈为 C#、WPF、.NET 10 与 Windows 文件 API。可参阅[单文件发布](https://learn.microsoft.com/dotnet/core/deploying/single-file/overview)、[卷与文件标识](https://learn.microsoft.com/windows/win32/api/winbase/ns-winbase-file_id_info)和[按句柄设置文件信息](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle)。
+更多测试细节、证据和仍需独立确认的环境见[验收记录](docs/acceptance.md)。

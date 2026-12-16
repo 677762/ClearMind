@@ -49,7 +49,24 @@ jobs:
           Get-FileHash $files[0].FullName -Algorithm SHA256
           dotnet publish tests/ClearMind.Tests -r win-x64 --self-contained true -c Release -o artifacts/harness
           if ($LASTEXITCODE) { throw "Fixture build failed" }
-          Compress-Archive -Path artifacts/portable/ClearMind.exe,docs/guide.md -DestinationPath artifacts/preview.zip
+          $version = $files[0].VersionInfo.ProductVersion.Split('+')[0]
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z.-]+)?$') { throw 'Invalid product version' }
+          $portable = (Resolve-Path 'artifacts/portable').Path
+          $archive = [IO.Path]::GetFullPath("artifacts/ClearMind-v$version-win-x64.zip")
+          function Write-PortableNote([string]$source, [string]$name) {
+            $note = Get-Content -LiteralPath $source -Encoding utf8 | ForEach-Object {
+              if ($_ -notmatch '^\|[\s:-]*---.*\|$') {
+                $line = $_ -replace '^#+ ','' -replace '\*\*|`','' -replace '\[([^\]]+)\]\((https://[^)]+)\)','$1（$2）'
+                if ($line.StartsWith('| ')) { $line = $line.Trim('|').Trim() -replace '\s*\|\s*','　/　' }
+                $line
+              }
+            }
+            [IO.File]::WriteAllLines((Join-Path $portable $name), [string[]]$note, [Text.UTF8Encoding]::new($true))
+          }
+          Write-PortableNote docs/guide.md '使用说明.txt'
+          Write-PortableNote docs/acceptance.md '验收记录.txt'
+          [IO.Compression.ZipFile]::CreateFromDirectory($portable, $archive, [IO.Compression.CompressionLevel]::Optimal, $false, [Text.Encoding]::UTF8)
+          Write-Output ("ZIP SHA256 " + (Get-FileHash $archive).Hash)
       - name: Unzip and exercise the application and all fixture boundaries
         shell: pwsh
         run: |
@@ -71,10 +88,25 @@ jobs:
               Get-NetFirewallProfile | Format-Table Name,Enabled
               Write-Output 'Added outbound block rules for the two test processes before extraction'
             } else { $checks += '--stress' }
-            Expand-Archive artifacts/preview.zip artifacts/unpacked
-            if ((Get-FileHash $app).Hash -ne (Get-FileHash artifacts/portable/ClearMind.exe).Hash) { throw 'Archive mismatch' }
+            $archive = @(Get-ChildItem -LiteralPath artifacts -Filter 'ClearMind-v*-win-x64.zip')
+            if ($archive.Count -ne 1) { throw 'Expected one portable archive' }
+            Expand-Archive -LiteralPath $archive[0].FullName -DestinationPath artifacts/unpacked
+            $unpacked = @(Get-ChildItem -LiteralPath artifacts/unpacked -File -Recurse)
+            if ($unpacked.Count -ne 3) { throw 'Unexpected archive contents' }
+            foreach ($name in @('ClearMind.exe', '使用说明.txt', '验收记录.txt')) {
+              if ((Get-FileHash "artifacts/unpacked/$name").Hash -ne (Get-FileHash "artifacts/portable/$name").Hash) { throw "Archive mismatch $name" }
+            }
             & $suite @checks
             if ($LASTEXITCODE) { throw 'Windows acceptance checks failed' }
           } finally {
             foreach ($rule in $rules) { Remove-NetFirewallRule -InputObject $rule }
           }
+      - name: Keep the package verified on Windows 11
+        if: github.event_name == 'push' && matrix.os == 'windows-11-arm'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ClearMind-win-x64
+          path: artifacts/ClearMind-v*-win-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
