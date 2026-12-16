@@ -103,7 +103,8 @@ internal static partial class Program
             var s = new Samples();
             var paths = Enumerable.Range(0, 64).Select(n => s.Add($@"Temp\rapid-{n:00}.tmp", text: "previous")).ToArray();
             var scan = s.Engine.Scan();
-            Check(scan.Items.Count == paths.Length);
+            Check(scan.Items.Count == paths.Length, $"Expected {paths.Length} stable items, got {scan.Items.Count}. " +
+                string.Join(", ", scan.Rejected.Select(i => i.File.Verdict.Reason).Distinct()));
             var batch = s.Engine.Freeze(scan, scan.Items);
             foreach (var item in batch.Items)
             {

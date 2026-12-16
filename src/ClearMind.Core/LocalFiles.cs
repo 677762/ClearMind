@@ -200,12 +200,18 @@ internal static class LocalFiles
         if (stamp.UpdateSequence != null) return true;
         if (stamp.Changed <= 0) return false;
         const long window = 100 * TimeSpan.TicksPerMillisecond;
-        long age = DateTime.UtcNow.ToFileTimeUtc() - stamp.Changed;
-        if (age < 0) return false;
-        if (age >= window) return true;
-        if (token.WaitHandle.WaitOne((int)((window - age) / TimeSpan.TicksPerMillisecond) + 1))
+        // The kernel may wake a wait one timer tick early. Observe the timestamp
+        // again after each wake and bound retries in case the clock moves backwards.
+        for (int attempt = 0; attempt <= 3; attempt++)
+        {
             token.ThrowIfCancellationRequested();
-        return DateTime.UtcNow.ToFileTimeUtc() - stamp.Changed >= window && Read(handle) == stamp;
+            long age = DateTime.UtcNow.ToFileTimeUtc() - stamp.Changed;
+            if (age >= window) return attempt == 0 || Read(handle) == stamp;
+            if (age < -window || attempt == 3) return false;
+            int remaining = (int)Math.Ceiling((double)(window - age) / TimeSpan.TicksPerMillisecond);
+            if (token.WaitHandle.WaitOne(remaining + 16)) token.ThrowIfCancellationRequested();
+        }
+        return false;
     }
 
     internal static FileAttributes Attributes(SafeFileHandle handle) => Basic(handle).Attributes;
