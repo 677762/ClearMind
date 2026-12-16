@@ -42,7 +42,7 @@ internal static partial class Program
             var target = Path.Combine(s.Root, "other");
             Directory.Move(s.Temp, target);
             Junction(s.Temp, target);
-            var report = s.Engine.Execute(batch, default);
+            var report = s.Engine.ConfirmAndRun(batch, default);
             Check(report.Summary.Skipped == 1 && s.Engine.Scan().Items.Count == 0);
             Check(!s.Engine.Inspect(original).Verdict.Eligible);
             Check(Analyzer.Walk(s.Temp, default).Count == 0);
@@ -61,15 +61,15 @@ internal static partial class Program
             selection.Add(scan.Items.Single(i => i.Path == keep));
             var added = s.Add(@"Temp\added.tmp");
             var before = new[] { keep, added, outside }.ToDictionary(x => x, Samples.Hash);
-            var result = s.Engine.Execute(batch, default);
-            Check(result.Summary is { Selected: 1, Succeeded: 1, Deleted: 7, Skipped: 0, Failed: 0, Pending: 0 } && !File.Exists(selected),
+            var result = s.Engine.ConfirmAndRun(batch, default);
+            Check(result.Summary is { Selected: 1, Succeeded: 1, Skipped: 0, Failed: 0, Pending: 0 } && result.Summary.Deleted == batch.Items.Single().Metadata.Allocated && !File.Exists(selected),
                 string.Join("\n", result.Issues));
             Check(before.All(x => Samples.Hash(x.Key) == x.Value));
-            Rejected(() => s.Engine.Execute(batch, default));
+            Rejected(() => s.Engine.ConfirmAndRun(batch, default));
             Rejected(() => s.Engine.Freeze(scan, selection));
             var win = new MainWindow(s.Root);
             win.Start([]);
-            Assign(win, "report", result);
+            win.Model.Report = result;
             win.Navigation.Children.OfType<System.Windows.Controls.RadioButton>().ElementAt(1).IsChecked = true;
             Capture(win, "report");
         });
@@ -90,7 +90,7 @@ internal static partial class Program
             var before = new[] { replace, change, locked, size }.ToDictionary(x => x, Samples.Hash);
             using (File.Open(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                var report = s.Engine.Execute(batch, default);
+                var report = s.Engine.ConfirmAndRun(batch, default);
                 Check(report.Summary is { Selected: 4, Skipped: 4, Succeeded: 0 } && report.Issues.Count == 4, string.Join(", ", report.Issues));
             }
             Check(before.All(x => Samples.Hash(x.Key) == x.Value));
@@ -109,7 +109,7 @@ internal static partial class Program
             s.Protected = [keep];
             File.Move(missing, Path.Combine(s.Root, "moved"));
             File.SetAttributes(readOnly, FileAttributes.ReadOnly);
-            var report = s.Engine.Execute(batch, default);
+            var report = s.Engine.ConfirmAndRun(batch, default);
             Check(report.Summary is { Selected: 4, Skipped: 4, Succeeded: 0 });
             Check(new[] { linked, keep, readOnly }.All(File.Exists));
             File.SetAttributes(readOnly, FileAttributes.Normal);
@@ -122,13 +122,13 @@ internal static partial class Program
             var scan = s.Engine.Scan();
             var batch = s.Engine.Freeze(scan, scan.Items);
             s.Engine.Discard(batch);
-            Rejected(() => s.Engine.Execute(batch, default));
+            Rejected(() => s.Engine.ConfirmAndRun(batch, default));
             Rejected(() => s.Engine.Freeze(scan, []));
             Rejected(() => s.Engine.Freeze(scan, [scan.Items[0] with { Path = Path.Combine(s.Root, "other.tmp") }]));
-            Rejected(() => s.Engine.Execute(new Batch(scan, scan.Items), default));
+            Rejected(() => s.Engine.ConfirmAndRun(new Batch(scan, scan.Items), default));
             var old = s.Engine.Freeze(scan, scan.Items);
             s.Engine.Scan();
-            Rejected(() => s.Engine.Execute(old, default));
+            Rejected(() => s.Engine.ConfirmAndRun(old, default));
             Check(File.Exists(path));
         });
 
@@ -139,9 +139,9 @@ internal static partial class Program
             var scan = s.Engine.Scan();
             var batch = s.Engine.Freeze(scan, scan.Items);
             using var cts = new CancellationTokenSource();
-            var r = s.Engine.Execute(batch, cts.Token, new Callback(_ =>
+            var r = s.Engine.ConfirmAndRun(batch, cts.Token, new Callback(_ =>
             {
-                Rejected(() => s.Engine.Execute(batch, default));
+                Rejected(() => s.Engine.ConfirmAndRun(batch, default));
                 cts.Cancel();
             })).Summary;
             Check(r.Selected == r.Succeeded + r.Skipped + r.Failed + r.Pending && r.Pending == 3 && r.Succeeded == 1);
@@ -155,11 +155,11 @@ internal static partial class Program
             var file = s.Add(@"Temp\safe.tmp");
             var store = new Storage(s.Root);
             store.Save(Settings.Default);
-            var engine = new Cleaner(s.Root, () => store.Load().ProtectedPaths, new FixedClock());
+            var engine = new FixtureSession(s.Root, () => store.Load().ProtectedPaths, new FixedClock());
             var scan = engine.Scan();
             var batch = engine.Freeze(scan, scan.Items);
             File.WriteAllText(Path.Combine(s.Root, "ClearMind", "settings.json"), "{");
-            var report = engine.Execute(batch, default);
+            var report = engine.ConfirmAndRun(batch, default);
             Check(report.Summary.Skipped == 1 && File.Exists(file));
         });
 
@@ -171,8 +171,8 @@ internal static partial class Program
             window.Start(["--delete", path]);
             Check(window.Heading.Text == "工具箱" && File.Exists(path));
             var scan = s.Engine.Scan();
-            Assign(window, "scan", scan);
-            Assign(window, "previewOnly", true);
+            window.Model.Scan = scan;
+            window.Model.PreviewOnly = true;
             window.Navigation.Children.OfType<System.Windows.Controls.RadioButton>().ElementAt(1).IsChecked = true;
             Capture(window, "preview");
             Check(!Find<System.Windows.Controls.Button>(window.Footer).Any());

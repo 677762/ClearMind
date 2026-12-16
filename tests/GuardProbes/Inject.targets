@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'ClearMind.App' or '$(MSBuildProjectName)' == 'ClearMind.Core'">
+    <Compile Include="$(MSBuildThisFileDirectory)Forbidden.cs" Link="Forbidden.cs" />
+  </ItemGroup>
+</Project>

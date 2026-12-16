@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClearMind" />
+    <InternalsVisibleTo Include="ClearMind.Execution" />
+    <EmbeddedResource Include="Rules.json" LogicalName="ClearMind.Rules.json" />
+  </ItemGroup>
+</Project>

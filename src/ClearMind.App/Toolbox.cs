@@ -13,8 +13,12 @@ public partial class MainWindow
         Actions.Children.Add(ActionButton("刷新容量", ShowHome, "Neutral"));
         try
         {
-            var drive = new DriveInfo(Path.GetPathRoot(engine.Root)!);
-            Body.Children.Add(DiskCard(drive.Name[..2], drive.TotalSize, drive.AvailableFreeSpace));
+            if (Model.IsDemo) Body.Children.Add(DiskCard("C:", 512L << 30, 64L << 30));
+            else
+            {
+                var drive = new DriveInfo(Path.GetPathRoot(Model.Files.Root)!);
+                Body.Children.Add(DiskCard(drive.Name[..2], drive.TotalSize, drive.AvailableFreeSpace));
+            }
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
         {
@@ -23,11 +27,11 @@ public partial class MainWindow
 
         var cards = new UniformGrid { Columns = 3 };
         cards.Children.Add(Tool("\uE74D", "磁盘清理", "检查旧临时文件和崩溃转储，逐项核对后再清理。", "开始扫描", () => { Go(Page.Clean); Scan(); }, Teal, "#DFF6F0", true));
-        cards.Children.Add(Gap(Tool("\uE9D2", "空间分析", "查看文件夹里最大的 20 个文件，在资源管理器中定位。", "选择文件夹", () => { Go(Page.Analyze); PickFolder(); }, Blue, "#E6F1FD"), left: 5, right: 5));
+        cards.Children.Add(Gap(Tool("\uE9D2", "空间分析", "查看大文件夹排行和前 20 个大文件，在资源管理器中定位。", "选择文件夹", () => { Go(Page.Analyze); PickFolder(); }, Blue, "#E6F1FD"), left: 5, right: 5));
         cards.Children.Add(Tool("\uE721", "文件鉴定", "了解单个文件的可能用途、判断依据和删除影响。", "选择文件", () => { Go(Page.Inspect); PickFile(); }, Purple, "#F0EBFE"));
         Body.Children.Add(Gap(cards, 22, left: -5, right: -5));
         Body.Children.Add(Gap(Row(Gap(Badge("\uE72E", Muted, "Transparent", 28), right: 3),
-            Text("文件信息仅在本机处理，无需登录或联网。", 13, Muted)), 20));
+            Text(Model.IsDemo ? "演示数据仅供体验，无法删除文件。" : "文件信息仅在本机处理，无需登录或联网。", 13, Muted)), 20));
     }
 
     internal static Border DiskCard(string name, long total, long free)

@@ -8,8 +8,12 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: windows-2025
-    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,13 +21,60 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - name: Run tests on generated fixtures including symbolic links
-        run: dotnet run --project tests/ClearMind.Tests -c Release -- --require-symlinks
-      - name: Publish portable WPF app
-        run: dotnet publish src/ClearMind -c Release -p:PublishProfile=Portable -o artifacts/portable
-      - name: Check portable contents
+      - name: Verify compiler boundaries and non-executing builds
+        if: matrix.os == 'windows-2025'
         shell: pwsh
         run: |
+          dotnet build src/ClearMind.App -c Release
+          if ($LASTEXITCODE) { throw "Normal build failed" }
+          $inject = (Resolve-Path tests/GuardProbes/Inject.targets).Path
+          foreach ($target in @('ClearMind.Core','ClearMind.App')) {
+            $log = @(dotnet build "src/$target" -c Release --no-restore "-p:CustomAfterMicrosoftCommonTargets=$inject" 2>&1)
+            $failed = $LASTEXITCODE
+            $errors = @($log | Where-Object { $_ -like '*error CM0001*' } | Sort-Object -Unique)
+            if (!$failed -or $errors.Count -ne 7) { $log; throw "Guard failed in $target" }
+            Write-Output "$target blocked seven deletion probes"
+          }
+          foreach ($mode in @('ReadOnlyBuild','DemoMode')) {
+            dotnet build src/ClearMind.App -c Release "-p:$mode=true" -o "artifacts/$mode"
+            if ($LASTEXITCODE -ne 0 -or (Test-Path "artifacts/$mode/ClearMind.Execution.dll")) { throw "Unsafe $mode build" }
+          }
+      - name: Publish portable x64 application and separate test fixture runner
+        shell: pwsh
+        run: |
+          dotnet publish src/ClearMind.App -c Release -p:PublishProfile=Portable -o artifacts/portable
+          if ($LASTEXITCODE) { throw "Portable publish failed" }
           $files = @(Get-ChildItem -LiteralPath artifacts/portable -File -Recurse)
           if ($files.Count -ne 1 -or $files[0].Name -ne 'ClearMind.exe') { throw "Unexpected publish contents" }
           Get-FileHash $files[0].FullName -Algorithm SHA256
+          dotnet publish tests/ClearMind.Tests -r win-x64 --self-contained true -c Release -o artifacts/harness
+          if ($LASTEXITCODE) { throw "Fixture build failed" }
+          Compress-Archive -Path artifacts/portable/ClearMind.exe,docs/guide.md -DestinationPath artifacts/preview.zip
+      - name: Unzip and exercise the application and all fixture boundaries
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'A disposable hosted worker is required' }
+          $app = [IO.Path]::GetFullPath('artifacts/unpacked/ClearMind.exe')
+          $suite = (Resolve-Path 'artifacts/harness/ClearMind.Tests.exe').Path
+          $checks = @('--portable', $app, '--core', 'src/ClearMind.Core/bin/Release/net10.0-windows/ClearMind.Core.dll',
+            '--require-symlinks','--administrator','--journey')
+          $rules = @()
+          try {
+            if ($env:RUNNER_ARCH -eq 'ARM64') {
+              $checks += '--cloud'
+              # Only block outbound traffic for these two test processes on the ephemeral worker.
+              # Never touch the host's adapters, profiles, provider accounts or other programs.
+              foreach ($file in @($app,$suite)) {
+                $rule = New-NetFirewallRule -DisplayName ("ClearMind offline check " + [guid]::NewGuid()) -Program $file -Direction Outbound -Action Block -Profile Any -Enabled True -ErrorAction Stop
+                $rules += $rule
+              }
+              Get-NetFirewallProfile | Format-Table Name,Enabled
+              Write-Output 'Added outbound block rules for the two test processes before extraction'
+            } else { $checks += '--stress' }
+            Expand-Archive artifacts/preview.zip artifacts/unpacked
+            if ((Get-FileHash $app).Hash -ne (Get-FileHash artifacts/portable/ClearMind.exe).Hash) { throw 'Archive mismatch' }
+            & $suite @checks
+            if ($LASTEXITCODE) { throw 'Windows acceptance checks failed' }
+          } finally {
+            foreach ($rule in $rules) { Remove-NetFirewallRule -InputObject $rule }
+          }

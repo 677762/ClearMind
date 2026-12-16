@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClearMind" />
+    <ProjectReference Include="../ClearMind.Core/ClearMind.Core.csproj" />
+  </ItemGroup>
+</Project>

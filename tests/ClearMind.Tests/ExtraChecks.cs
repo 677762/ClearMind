@@ -61,11 +61,11 @@ internal static partial class Program
             var s = new Samples();
             var file = s.Add(@"Temp\protected.tmp");
             var deny = false;
-            var cleaner = new Cleaner(s.Root, () => deny ? throw new UnauthorizedAccessException() : [], new FixedClock());
+            var cleaner = new FixtureSession(s.Root, () => deny ? throw new UnauthorizedAccessException() : [], new FixedClock());
             var scan = cleaner.Scan();
             var batch = cleaner.Freeze(scan, scan.Items);
             deny = true;
-            var report = cleaner.Execute(batch, default);
+            var report = cleaner.ConfirmAndRun(batch, default);
             Check(report.Summary.Skipped == 1 && report.Summary.Deleted == 0 && File.Exists(file));
             Check(report.Issues.Single().Contains("权限"));
         });
@@ -94,7 +94,7 @@ internal static partial class Program
             var batch = s.Engine.Freeze(scan, scan.Items);
             try { s.Engine.Scan(new CancellationToken(true)); throw new Exception("ignored cancellation"); }
             catch (OperationCanceledException) { }
-            Rejected(() => s.Engine.Execute(batch, default));
+            Rejected(() => s.Engine.ConfirmAndRun(batch, default));
             Check(File.Exists(p));
         });
     }

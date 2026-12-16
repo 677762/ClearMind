@@ -1,0 +1,269 @@
+{
+  "Version": "0.1.1",
+  "Cleanup": [
+    {
+      "Folder": "Temp",
+      "Extension": ".tmp",
+      "Days": 14,
+      "Title": "旧临时文件",
+      "Purpose": "可能是安装、更新或编辑时留下的临时数据。",
+      "Impact": "仍在安装或恢复工作时，删除可能导致任务中断。",
+      "Suggestion": "确认相关任务已经结束。不确定用途时请保留。"
+    },
+    {
+      "Folder": "CrashDumps",
+      "Extension": ".dmp",
+      "Days": 30,
+      "Title": "崩溃转储",
+      "Purpose": "应用崩溃后留下的诊断记录，可用于分析闪退。",
+      "Impact": "删除后会失去这份排错依据。",
+      "Suggestion": "仍在排查闪退时请保留。"
+    }
+  ],
+  "Protection": [
+    {
+      "Title": "游戏存档",
+      "Purpose": "可能记录着游戏进度或角色数据。",
+      "Impact": "删除可能导致游戏进度无法恢复。",
+      "Suggestion": "请保留，备份时使用游戏自带的存档管理功能。",
+      "Extensions": [
+        ".sav",
+        ".save",
+        ".ess",
+        ".fos",
+        ".sl2",
+        ".rpgsave",
+        ".savegame"
+      ],
+      "Folders": [
+        "Saved Games",
+        "SavedGames",
+        "Saves",
+        "SaveGames",
+        "SaveData",
+        "存档"
+      ]
+    },
+    {
+      "Title": "项目源码",
+      "Purpose": "可能是项目源码、版本记录或编辑器的临时副本。",
+      "Impact": "删除可能丢失尚未提交的修改。",
+      "Suggestion": "请先在开发工具中检查并备份。",
+      "Extensions": [
+        ".cs",
+        ".csproj",
+        ".sln",
+        ".slnx",
+        ".py",
+        ".js",
+        ".ts",
+        ".tsx",
+        ".jsx",
+        ".java",
+        ".c",
+        ".cpp",
+        ".h",
+        ".hpp",
+        ".go",
+        ".rs",
+        ".swift",
+        ".rb",
+        ".php",
+        ".vue",
+        ".xaml",
+        ".fs",
+        ".kt",
+        ".sql",
+        ".ps1",
+        ".sh",
+        ".html",
+        ".css",
+        ".lua"
+      ],
+      "Names": [
+        ".gitignore",
+        "package.json",
+        "Cargo.toml",
+        "pyproject.toml"
+      ],
+      "Folders": [
+        ".git",
+        ".svn",
+        ".hg",
+        "src",
+        "source",
+        "源码"
+      ]
+    },
+    {
+      "Title": "虚拟环境",
+      "Purpose": "开发工具用来隔离解释器和依赖的环境。",
+      "Impact": "删除可能导致项目无法运行。",
+      "Suggestion": "请保留，在对应的环境管理工具中检查。",
+      "Extensions": [
+        ".venv"
+      ],
+      "Names": [
+        "pyvenv.cfg"
+      ],
+      "Folders": [
+        ".venv",
+        "venv",
+        ".virtualenvs",
+        ".conda",
+        "virtualenv",
+        "conda-meta"
+      ]
+    }
+  ],
+  "Explanation": [
+    {
+      "Title": "快捷方式",
+      "Purpose": "这是一个快捷方式。只查看它自身的属性，不解析目标。",
+      "Impact": "移除该入口后，将无法再通过它访问目标。",
+      "Suggestion": "不确定用途时请保留。",
+      "Extensions": [
+        ".lnk",
+        ".url",
+        ".website"
+      ]
+    },
+    {
+      "Title": "系统分页文件",
+      "Purpose": "Windows 用它为内存提供磁盘后备空间。",
+      "Impact": "手动移除可能导致程序异常或系统不稳定。",
+      "Suggestion": "由 Windows 管理，请保留。",
+      "Names": [
+        "pagefile.sys",
+        "swapfile.sys"
+      ]
+    },
+    {
+      "Title": "系统休眠文件",
+      "Purpose": "Windows 用它保存休眠或快速启动所需的状态。",
+      "Impact": "删除可能影响休眠和快速启动。",
+      "Suggestion": "由 Windows 管理，请保留。",
+      "Names": [
+        "hiberfil.sys"
+      ]
+    },
+    {
+      "Title": "开发依赖目录",
+      "Purpose": "此文件位于项目依赖目录中，通常由软件包管理器维护。",
+      "Impact": "单独删除可能导致项目无法构建或运行。",
+      "Suggestion": "请使用项目的软件包管理工具检查。",
+      "Folders": [
+        "node_modules",
+        "site-packages",
+        "bower_components",
+        ".nuget",
+        "vendor",
+        ".gradle"
+      ]
+    },
+    {
+      "Title": "光盘镜像",
+      "Purpose": "通常是系统或软件的安装镜像。",
+      "Impact": "再次使用时可能需要重新下载。",
+      "Suggestion": "确认已完成安装并有可用副本后，可在资源管理器中自行处理。",
+      "Extensions": [
+        ".iso",
+        ".img",
+        ".nrg"
+      ]
+    },
+    {
+      "Title": "程序或安装包",
+      "Purpose": "可能是应用、安装介质或更新程序，仅凭扩展名无法判断安全性。",
+      "Impact": "删除可能导致程序无法启动或重新安装。",
+      "Suggestion": "核对来源，仍需安装或修复时请保留。",
+      "Extensions": [
+        ".exe",
+        ".msi",
+        ".msix",
+        ".appx",
+        ".msixbundle",
+        ".msp",
+        ".cab"
+      ]
+    },
+    {
+      "Title": "虚拟磁盘",
+      "Purpose": "可能包含虚拟机、子系统或备份中的整个文件系统。",
+      "Impact": "删除可能丢失整个虚拟磁盘中的数据。",
+      "Suggestion": "请在虚拟机或备份工具中核对并保留。",
+      "Extensions": [
+        ".vhd",
+        ".vhdx",
+        ".avhdx",
+        ".vmdk",
+        ".vdi",
+        ".qcow2"
+      ]
+    },
+    {
+      "Title": "压缩包",
+      "Purpose": "可能是备份、下载资料或软件分发包。",
+      "Impact": "尚未解压的内容或唯一备份可能丢失。",
+      "Suggestion": "请先核对是否另有副本。",
+      "Extensions": [
+        ".zip",
+        ".rar",
+        ".7z",
+        ".tar",
+        ".gz"
+      ]
+    },
+    {
+      "Title": "系统或应用组件",
+      "Purpose": "程序或系统可能需要加载这个组件。",
+      "Impact": "删除可能导致系统或程序异常。",
+      "Suggestion": "建议保留。",
+      "Extensions": [
+        ".sys",
+        ".dll"
+      ]
+    },
+    {
+      "Title": "日志文件",
+      "Purpose": "程序用它记录运行过程与错误。",
+      "Impact": "删除可能影响故障排查。",
+      "Suggestion": "仍需排查时请保留。",
+      "Extensions": [
+        ".log"
+      ]
+    },
+    {
+      "Title": "图片或视频",
+      "Purpose": "可能是个人照片、视频或项目素材。",
+      "Impact": "删除可能丢失个人资料或破坏项目引用。",
+      "Suggestion": "请先检查原始素材和备份。",
+      "Extensions": [
+        ".jpg",
+        ".png",
+        ".jpeg",
+        ".mp4",
+        ".mov",
+        ".mkv"
+      ]
+    },
+    {
+      "Title": "临时文件",
+      "Purpose": "可能是程序运行时创建的临时数据。",
+      "Impact": "运行中的应用可能依赖此文件。",
+      "Suggestion": "位置不符合清理规则，建议保留。",
+      "Extensions": [
+        ".tmp"
+      ]
+    },
+    {
+      "Title": "转储文件",
+      "Purpose": "可能是程序或系统的诊断数据。",
+      "Impact": "删除会失去排错依据。",
+      "Suggestion": "位置不符合清理规则，建议保留。",
+      "Extensions": [
+        ".dmp"
+      ]
+    }
+  ]
+}

@@ -7,7 +7,7 @@ namespace ClearMind.Core;
 
 internal readonly record struct FileId(ulong Volume, ulong Low, ulong High);
 internal readonly record struct Stamp(FileId Id, long Length, long Written, long Changed,
-                                       long Created, FileAttributes Attributes, uint Links)
+                                       long Created, FileAttributes Attributes, uint Links, long Allocated)
 {
     internal DateTime LastWrite => DateTime.FromFileTimeUtc(Written);
 }
@@ -18,10 +18,17 @@ internal static class LocalFiles
     internal const FileAttributes Indirect = FileAttributes.ReparsePoint | FileAttributes.Offline |
         (FileAttributes)0x40000 | (FileAttributes)0x400000; // RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS
 
+    internal static bool IsCloud(FileAttributes attributes) =>
+        (attributes & (Indirect & ~FileAttributes.ReparsePoint)) != 0;
+
+    internal static string UnsafeKind(FileAttributes attributes) =>
+        IsCloud(attributes) ? "仅在线或待召回的云文件" :
+        attributes.HasFlag(FileAttributes.ReparsePoint) ? "链接或其他重解析点" : "非普通文件";
+
     internal static bool IsLocal(string path)
     {
         if (!Path.IsPathFullyQualified(path) || path.Length < 3 || !char.IsAsciiLetter(path[0]) ||
-            path[1] != ':' || path[2] != '\\' || path.AsSpan(2).Contains(':') ||
+            path[1] != ':' || path[2] != '\\' || path.AsSpan(2).Contains(':') || path.Contains('"') || path.Contains('/') ||
             path.Any(c => char.IsControl(c) || c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069'))
             return false;
         if (path[3..].Split('\\').Any(s => s.EndsWith(' ') || s.EndsWith('.'))) return false;
@@ -61,30 +68,32 @@ internal static class LocalFiles
         private readonly List<SafeFileHandle> handles = [];
         internal FileId Id { get; private set; }
 
-        internal DirectoryGuard(string path)
+        internal DirectoryGuard(string path, bool allowLocalCloudFolders = false)
         {
             path = Normalize(path);
             var current = path[..3];
             try
             {
-                Add(current);
+                Add(current, allowLocalCloudFolders);
                 foreach (var name in path[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
                 {
                     current = Path.Combine(current, name);
-                    Add(current);
+                    Add(current, allowLocalCloudFolders);
                 }
                 Id = Identity(handles[^1]);
             }
             catch { Dispose(); throw; }
         }
 
-        private void Add(string path)
+        private void Add(string path, bool allowLocalCloudFolders)
         {
-            var handle = Open(path, true, false);
+            var handle = Open(path, true);
             handles.Add(handle);
             var info = Basic(handle);
-            if ((info.Attributes & (Indirect | FileAttributes.Directory)) != FileAttributes.Directory)
-                throw new BoundaryException("目录是链接、云占位或类型异常，已跳过");
+            if (!info.Attributes.HasFlag(FileAttributes.Directory) || IsCloud(info.Attributes) ||
+                (info.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                 !(allowLocalCloudFolders && PopulatedCloudDirectory(handle))))
+                throw new BoundaryException($"目录已跳过（{UnsafeKind(info.Attributes)}）");
             VerifyName(handle, path);
         }
 
@@ -95,9 +104,24 @@ internal static class LocalFiles
         }
     }
 
-    internal static SafeFileHandle OpenFile(string path, bool exclusive = false)
+    // Read-only analysis can enumerate an already populated Cloud Files directory.
+    // Never relax DirectoryGuard for rule roots, settings, scan or execution.
+    private static bool PopulatedCloudDirectory(SafeFileHandle handle)
     {
-        var handle = Open(path, false, exclusive);
+        if (!GetTag(handle, 9, out var info, (uint)Marshal.SizeOf<TagInfo>()) ||
+            (info.Tag & 0x20000000) != 0 || IsCloud(info.Attributes)) return false;
+        try
+        {
+            uint state = CfGetPlaceholderStateFromAttributeTag(info.Attributes, info.Tag);
+            const uint PlaceholderOrRoot = 3, Partial = 0x10;
+            return state != uint.MaxValue && (state & PlaceholderOrRoot) != 0 && (state & Partial) == 0;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return false; }
+    }
+
+    internal static SafeFileHandle OpenFile(string path)
+    {
+        var handle = Open(path, false);
         try
         {
             VerifyName(handle, path);
@@ -106,12 +130,12 @@ internal static class LocalFiles
         catch { handle.Dispose(); throw; }
     }
 
-    private static SafeFileHandle Open(string path, bool directory, bool exclusive)
+    private static SafeFileHandle Open(string path, bool directory)
     {
-        const uint ReadAttributes = 0x80, Delete = 0x10000, OpenExisting = 3;
+        const uint ReadAttributes = 0x80, OpenExisting = 3;
         const uint OpenReparse = 0x00200000, BackupSemantics = 0x02000000, OpenNoRecall = 0x00100000;
-        var handle = CreateFileW(@"\\?\" + path, ReadAttributes | (exclusive ? Delete : 0),
-            exclusive ? 0 : directory ? 3u : 7u, IntPtr.Zero, OpenExisting,
+        var handle = CreateFileW(@"\\?\" + path, ReadAttributes,
+            directory ? 3u : 7u, IntPtr.Zero, OpenExisting,
             OpenReparse | OpenNoRecall | (directory ? BackupSemantics : 0), IntPtr.Zero);
         if (!handle.IsInvalid) return handle;
         var error = new Win32Exception(Marshal.GetLastWin32Error());
@@ -119,7 +143,7 @@ internal static class LocalFiles
         throw error;
     }
 
-    private static void VerifyName(SafeFileHandle handle, string expected)
+    internal static void VerifyName(SafeFileHandle handle, string expected)
     {
         var buffer = new StringBuilder(expected.Length + 32);
         var size = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
@@ -134,15 +158,25 @@ internal static class LocalFiles
     {
         var info = Basic(handle);
         if ((info.Attributes & (Indirect | FileAttributes.Directory | FileAttributes.Device)) != 0)
-            throw new BoundaryException("链接、云占位或非普通文件，已跳过");
+            throw new BoundaryException(UnsafeKind(info.Attributes));
         if (!GetStandard(handle, 1, out var standard, (uint)Marshal.SizeOf<StandardInfo>()))
             throw new Win32Exception();
         if (standard.DeletePending != 0 || standard.Directory != 0 || standard.EndOfFile < 0 ||
             info.WriteTime < 0 || info.WriteTime > DateTime.MaxValue.ToFileTimeUtc())
             throw new BoundaryException("文件状态异常");
+        var allocated = standard.AllocationSize;
+        if ((info.Attributes & (FileAttributes.Compressed | FileAttributes.SparseFile)) != 0)
+        {
+            if (!GetCompression(handle, 8, out var data, (uint)Marshal.SizeOf<CompressionInfo>()))
+                throw new Win32Exception();
+            allocated = data.CompressedFileSize;
+        }
+        if (allocated < 0) throw new BoundaryException("无法核实分配空间");
         return new Stamp(Identity(handle), standard.EndOfFile, info.WriteTime, info.ChangeTime,
-                         info.CreationTime, info.Attributes, standard.Links);
+                         info.CreationTime, info.Attributes, standard.Links, allocated);
     }
+
+    internal static FileAttributes Attributes(SafeFileHandle handle) => Basic(handle).Attributes;
 
     private static BasicInfo Basic(SafeFileHandle handle)
     {
@@ -162,6 +196,10 @@ internal static class LocalFiles
     [StructLayout(LayoutKind.Sequential)]
     private struct StandardInfo { internal long AllocationSize, EndOfFile; internal uint Links; internal byte DeletePending, Directory; }
     [StructLayout(LayoutKind.Sequential)]
+    private struct CompressionInfo { internal long CompressedFileSize; internal ushort Format; internal byte Unit, Chunk, Cluster, Reserved1, Reserved2, Reserved3; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TagInfo { internal FileAttributes Attributes; internal uint Tag; }
+    [StructLayout(LayoutKind.Sequential)]
     private struct IdInfo { internal ulong Volume, Low, High; }
 
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
@@ -172,6 +210,12 @@ internal static class LocalFiles
     private static extern bool GetBasic(SafeFileHandle handle, int kind, out BasicInfo data, uint size);
     [DllImport("kernel32", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     private static extern bool GetStandard(SafeFileHandle handle, int kind, out StandardInfo data, uint size);
+    [DllImport("kernel32", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
+    private static extern bool GetCompression(SafeFileHandle handle, int kind, out CompressionInfo data, uint size);
+    [DllImport("kernel32", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
+    private static extern bool GetTag(SafeFileHandle handle, int kind, out TagInfo data, uint size);
+    [DllImport("cldapi.dll", ExactSpelling = true)]
+    private static extern uint CfGetPlaceholderStateFromAttributeTag(FileAttributes attributes, uint tag);
     [DllImport("kernel32", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     private static extern bool GetId(SafeFileHandle handle, int kind, out IdInfo data, uint size);
 }

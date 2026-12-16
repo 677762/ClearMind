@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ClearMind</AssemblyName>
+    <RootNamespace>ClearMind</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Product>净空 ClearMind</Product>
+    <ApplicationIcon>ClearMind.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>Windows 11 本地磁盘工具箱</Description>
+    <DefineConstants Condition="'$(DemoMode)' == 'true'">$(DefineConstants);DEMO</DefineConstants>
+    <DefineConstants Condition="'$(ReadOnlyBuild)' != 'true' and '$(DemoMode)' != 'true'">$(DefineConstants);EXECUTION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <ProjectReference Include="../ClearMind.Core/ClearMind.Core.csproj" />
+    <ProjectReference Condition="'$(ReadOnlyBuild)' != 'true' and '$(DemoMode)' != 'true'" Include="../ClearMind.Execution/ClearMind.Execution.csproj" />
+    <Compile Remove="DemoSource.cs" Condition="'$(DemoMode)' != 'true'" />
+  </ItemGroup>
+</Project>

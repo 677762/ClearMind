@@ -6,9 +6,19 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <StartupObject>ClearMind.Tests.Program</StartupObject>
+    <DefineConstants>$(DefineConstants);EXECUTION</DefineConstants>
+    <ApplicationManifest>../../src/ClearMind.App/app.manifest</ApplicationManifest>
   </PropertyGroup>
+  <!-- Fixture paths exist only in this executable. Compile the product code unchanged except the context. -->
   <ItemGroup>
-    <ProjectReference Include="../../src/ClearMind/ClearMind.csproj" />
     <Using Include="System.IO" />
+    <Using Include="ClearMind.Execution" />
+    <Compile Include="../../src/ClearMind.Core/*.cs" Exclude="../../src/ClearMind.Core/LocalContext.cs" Link="Core/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/ClearMind.Core/Rules.json" LogicalName="ClearMind.Rules.json" />
+    <Compile Include="../../src/ClearMind.Execution/*.cs" Link="Execution/%(Filename)%(Extension)" />
+    <Compile Include="../../src/ClearMind.App/*.cs" Link="App/%(Filename)%(Extension)" />
+    <Page Include="../../src/ClearMind.App/MainWindow.xaml" Link="MainWindow.xaml" />
+    <ApplicationDefinition Include="../../src/ClearMind.App/App.xaml" Link="App.xaml" />
   </ItemGroup>
 </Project>

@@ -7,6 +7,13 @@ using ClearMind.Core;
 
 namespace ClearMind.Tests;
 
+// WPF schedules OnStartup when the first DispatcherFrame runs. Share only resources,
+// leaving the product mutex and launch sequence exclusively to the package under test.
+internal sealed class ResourceHost : App
+{
+    protected override void OnStartup(StartupEventArgs e) { }
+}
+
 internal sealed class FixedClock : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => Now;
@@ -19,7 +26,7 @@ internal sealed class Samples
     internal string Temp => Path.Combine(Root, "Temp");
     internal string Dumps => Path.Combine(Root, "CrashDumps");
     internal string[] Protected = [];
-    internal readonly Cleaner Engine;
+    internal readonly FixtureSession Engine;
     internal Samples()
     {
         Directory.CreateDirectory(Root);
@@ -49,16 +56,16 @@ internal static partial class Program
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var storage = new Storage(local);
-            var scan = new Cleaner(local, () => storage.Load().ProtectedPaths).Scan();
+            var scan = new Cleaner(new LocalContext(local, () => storage.Load().ProtectedPaths)).Scan();
             foreach (var rule in Catalog.Rules)
             {
                 var matches = scan.Items.Where(i => i.Rule == rule).ToArray();
-                Console.WriteLine($"{rule.Folder}: {matches.Length} / {matches.Sum(i => i.Metadata.Length)} bytes");
+                Console.WriteLine($"{rule.Folder}: {matches.Length} / {matches.Sum(i => i.Metadata.Allocated)} bytes");
             }
             Console.WriteLine($"Examined {scan.Examined}, issues {scan.Issues.Count}");
             return 0;
         }
-        var app = new App();
+        var app = new ResourceHost { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.InitializeComponent();
         Test("default launch", () =>
         {
@@ -79,10 +86,12 @@ internal static partial class Program
             s.Add(@"Temp\early.tmp", 14, 1);
             s.Add(@"CrashDumps\early.dmp", 30, 1);
             s.Add(@"Temp\future.tmp", -1);
+            s.Add(@"CrashDumps\future.dmp", -1);
             var result = s.Engine.Scan();
             Check(result.Items.Count == 2 && result.Items.Select(x => x.Path).ToHashSet().SetEquals([temp, dump]),
                 string.Join(", ", result.Issues) + $" / got {result.Items.Count} of {result.Examined}");
             Check(result.Items.All(i => s.Engine.Inspect(i.Path).Verdict.Eligible));
+            Check(result.Rejected.Count == 4 && result.Rejected.Count(i => i.File.Verdict.Reason!.Contains("未来")) == 2);
         });
         Test("boundary and protections", () =>
         {
@@ -135,6 +144,9 @@ internal static partial class Program
         });
         MoreTests();
         ExtraChecks(args);
+        WorkflowChecks();
+        ReadOnlyChecks(args);
+        PackageChecks(args);
         Console.WriteLine($"Passed {passed}, failed {failed}");
         return failed == 0 ? 0 : 1;
     }

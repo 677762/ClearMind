@@ -10,12 +10,21 @@ internal sealed record Settings(bool KeepHistory, string[] ProtectedPaths)
 internal sealed record Summary(DateTimeOffset Time, string Rules, int Selected, int Succeeded,
     int Skipped, int Failed, int Pending, long Deleted, long? FreeChange);
 
-internal sealed class Storage(string local)
+internal interface IRecordStore
+{
+    Settings Load();
+    void Save(Settings settings);
+    List<Summary> List();
+    void Append(Summary summary);
+    void ClearHistory();
+}
+
+internal sealed class Storage(string local) : IRecordStore
 {
     private const string Options = "settings.json", History = "history.json";
     private readonly string directory = Path.Combine(local, "ClearMind");
 
-    internal Settings Load()
+    public Settings Load()
     {
         var settings = Read<Settings>(Options) ?? Settings.Default;
         if (settings.ProtectedPaths == null || settings.ProtectedPaths.Any(p =>
@@ -24,15 +33,15 @@ internal sealed class Storage(string local)
         return settings;
     }
 
-    internal void Save(Settings settings) => Write(Options, settings);
-    internal List<Summary> List()
+    public void Save(Settings settings) => Write(Options, settings);
+    public List<Summary> List()
     {
         var rows = Read<List<Summary>>(History) ?? [];
         if (rows.Count > 200 || rows.Any(row => row is null || row.Rules is null))
             throw new InvalidDataException("清理记录无效");
         return rows;
     }
-    internal void Append(Summary summary)
+    public void Append(Summary summary)
     {
         if (!Load().KeepHistory) return;
         var all = List();
@@ -40,7 +49,7 @@ internal sealed class Storage(string local)
         Write(History, all.Take(200).ToArray());
     }
 
-    internal void ClearHistory() => Write(History, Array.Empty<Summary>());
+    public void ClearHistory() => Write(History, Array.Empty<Summary>());
 
     private T? Read<T>(string name) where T : class
     {

@@ -1,5 +1,4 @@
 using ClearMind.Core;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -21,7 +20,7 @@ internal static partial class Program
             var window = new MainWindow(s.Root);
             window.Start([]);
             var scan = s.Engine.Scan();
-            Assign(window, "scan", scan);
+            window.Model.Scan = scan;
             var tabs = window.Navigation.Children.OfType<RadioButton>().ToArray();
             tabs[1].IsChecked = true;
             Capture(window, "list");
@@ -37,19 +36,19 @@ internal static partial class Program
             var item = Find<CheckBox>(panel).First();
             item.IsChecked = false;
             item.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, item));
-            var selected = (HashSet<Entry>)Field(window, "chosen").GetValue(window)!;
+            var selected = window.Model.Chosen;
             Check(group.IsChecked == null && selected.Count == 1);
             var batch = s.Engine.Freeze(scan, selected);
-            var dialog = new ReviewDialog(batch, scan.Items.Count - 1);
+            var dialog = new ReviewDialog(batch, false);
             Check(dialog.CancelAction.IsCancel && !dialog.Approve.IsDefault && FocusManager.GetFocusedElement(dialog) == dialog.CancelAction);
             dialog.Close();
             Check(File.Exists(one) && File.Exists(two) && selected.Count == 1);
-            typeof(MainWindow).GetMethod("ResetScan", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, null);
+            window.Model.ResetScan();
             Check(selected.Count == 0);
             var iso = s.Add(@"Temp\setup.iso");
-            Assign(window, "analysis", Analyzer.Walk(s.Root, default));
+            window.Model.Analysis = Analyzer.Walk(s.Root, default);
             tabs[2].IsChecked = true; Capture(window, "analysis");
-            Assign(window, "inspection", s.Engine.Inspect(iso));
+            window.Model.Inspection = s.Engine.Inspect(iso);
             tabs[3].IsChecked = true; Capture(window, "inspect");
             tabs[4].IsChecked = true; Capture(window, "history");
             tabs[5].IsChecked = true; Capture(window, "settings");
@@ -58,9 +57,6 @@ internal static partial class Program
     }
 
     static partial void ExecutionChecks();
-    private static FieldInfo Field(object target, string name) =>
-        target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!;
-    private static void Assign(object target, string name, object value) => Field(target, name).SetValue(target, value);
     private static IEnumerable<T> Find<T>(DependencyObject obj) where T : DependencyObject
     {
         if (obj is T item) yield return item;

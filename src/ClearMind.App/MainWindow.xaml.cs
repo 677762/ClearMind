@@ -9,54 +9,54 @@ public partial class MainWindow : Window
 {
     private enum Page { Home, Clean, Analyze, Inspect, History, Options }
     private readonly RadioButton[] tabs;
-    private readonly Cleaner engine;
-    private readonly Storage storage;
+    internal WorkspaceViewModel Model { get; }
+    private IRecordStore storage => Model.Records;
     private Settings settings = Settings.Default;
     private bool settingsError;
     private CancellationTokenSource? running;
-    private ScanResult? scan;
-    private readonly HashSet<Entry> chosen = [];
-    private Analysis? analysis;
-    private Inspection? inspection;
-    private bool previewOnly;
 
-    internal MainWindow(string local)
+    internal MainWindow(WorkspaceViewModel model)
     {
+        Model = model;
+        DataContext = model;
         InitializeComponent();
         var area = SystemParameters.WorkArea;
         if (area.Width > 0 && area.Height > 0)
         {
             MinHeight = Math.Min(MinHeight, area.Height);
+            MinWidth = Math.Min(MinWidth, area.Width);
             Height = Math.Min(Height, area.Height);
             Width = Math.Min(Width, area.Width);
         }
         tabs = Navigation.Children.OfType<RadioButton>().ToArray();
-        storage = new(local);
-        engine = new(local, () => storage.Load().ProtectedPaths);
         Reload();
         Closing += (_, e) =>
         {
             if (running == null) return;
             running.Cancel();
             e.Cancel = true;
-            Subtitle.Text = "正在停止，请等当前项目处理完毕后再关闭。";
+            Model.Subtitle = "正在停止，请等当前项目处理完毕后再关闭。";
         };
     }
 
     internal void Start(string[] args)
     {
-        if (args is ["--scan"])
+        if (args is ["--scan"]) Model.PreviewOnly = true;
+        if (Model.PreviewOnly) Title = "净空 ClearMind · 只读预览";
+        else if (Model.IsDemo) Title = "净空 ClearMind · 演示数据";
+        if (args is ["--scan"]) { Go(Page.Clean); Scan(); return; }
+        Page? destination = args switch
         {
-            previewOnly = true;
-            Title = "净空 ClearMind · 只读预览";
-            Go(Page.Clean);
-            Scan();
-        }
-        else
-        {
-            Go(Page.Home);
-            if (args.Length > 0) Subtitle.Text = "未识别启动参数，未自动执行任何操作。";
-        }
+            [] or ["--page", "home"] => Page.Home,
+            ["--page", "clean"] => Page.Clean,
+            ["--page", "analyze"] => Page.Analyze,
+            ["--page", "inspect"] => Page.Inspect,
+            ["--page", "history"] => Page.History,
+            ["--page", "settings"] => Page.Options,
+            _ => null
+        };
+        Go(destination ?? Page.Home);
+        if (destination == null) Model.Subtitle = "未识别启动参数，未自动执行任何操作。";
     }
 
     private void Reload()
@@ -84,8 +84,8 @@ public partial class MainWindow : Window
 
     private void Header(string title, string subtitle)
     {
-        Heading.Text = title;
-        Subtitle.Text = subtitle;
+        Model.Heading = title;
+        Model.Subtitle = subtitle;
         Actions.Children.Clear();
         Body.Children.Clear();
         Footer.Children.Clear();
@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         running = cts;
         Navigation.IsEnabled = false;
         Header(title, message);
-        var button = ActionButton("停止", () => { cts.Cancel(); Subtitle.Text = "正在停止…"; }, "Neutral");
+        var button = ActionButton("停止", () => { cts.Cancel(); Model.Subtitle = "正在停止…"; }, "Neutral");
         Actions.Children.Add(button);
         var status = Text("正在准备…", 16, bold: true);
         Body.Children.Add(Card(Stack(status, Gap(new ProgressBar { IsIndeterminate = true, Height = 6, Foreground = Paint(Teal) }, 24))));
@@ -117,27 +117,19 @@ public partial class MainWindow : Window
             Alert("操作已停止。请检查路径、访问权限及本地设置。\n" + LocalFiles.Reason(ex));
             return null;
         }
-        finally { Navigation.IsEnabled = true; running = null; }
-    }
-
-    private void ResetScan()
-    {
-        engine.Invalidate();
-        scan = null;
-        chosen.Clear();
+        finally { button.IsEnabled = false; Navigation.IsEnabled = true; running = null; }
     }
 
     private async void Scan()
     {
-        if (running != null) return;
-        ResetScan();
-        report = null;
+        if (running != null || Model.Reviewing) return;
+        Model.ResetScan();
+        Model.Report = null;
         historyWarning = null;
         Reload();
         if (!settingsError)
-            scan = await Run("磁盘清理", "正在只读检查两个指定目录…", engine.Scan);
+            Model.Scan = await Run("磁盘清理", "正在只读检查两个指定目录…", Model.Files.Scan);
         ShowClean();
-        if (scan == null && !settingsError) Subtitle.Text = "扫描已停止，未保留选择。";
+        if (Model.Scan == null && !settingsError) Model.Subtitle = "扫描已停止，未保留选择。";
     }
-
 }
