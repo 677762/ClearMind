@@ -1,0 +1,4 @@
+<Window x:Class="ClearMind.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="净空 ClearMind · M0" Width="880" Height="540" WindowStartupLocation="CenterScreen" Background="#F3F7FA">
+<DockPanel><Border Background="#112E41" Width="176" DockPanel.Dock="Left" Padding="24"><TextBlock Foreground="White" FontSize="22">净空</TextBlock></Border>
+<StackPanel Margin="36"><TextBlock FontSize="28" FontWeight="Bold">工具箱</TextBlock><TextBlock Margin="0,24" FontSize="16">磁盘清理　　空间分析　　文件鉴定</TextBlock></StackPanel></DockPanel>
+</Window>

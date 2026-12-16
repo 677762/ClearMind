@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+artifacts/
+*.zip
+*.pfx
+*.log
+*.local.json
+TestResults/
+.codegraph/
