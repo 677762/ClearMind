@@ -68,13 +68,6 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         Chosen.Clear();
     }
 
-    internal void Toggle(Entry[] eligible)
-    {
-        if (PreviewOnly || Reviewing) return;
-        if (eligible.All(Chosen.Contains)) Chosen.ExceptWith(eligible);
-        else Chosen.UnionWith(eligible);
-    }
-
     internal Batch PrepareReview()
     {
         if (!CanReview) throw new InvalidOperationException();

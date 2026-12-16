@@ -10,6 +10,7 @@ public partial class MainWindow
 {
     private readonly List<Action> updateChecks = [];
     private string? historyWarning;
+    private bool refreshing;
 
     private void ShowClean()
     {
@@ -67,7 +68,14 @@ public partial class MainWindow
         var card = Gap(Card(content, padding: 18), bottom: 14);
         if (Model.Scan == null) return card;
         AutomationProperties.SetName(group, rule.Title);
-        group.Click += (_, _) => { Model.Toggle(items); UpdateSelection(); };
+        void GroupChanged(object sender, RoutedEventArgs e)
+        {
+            if (refreshing || !group.IsEnabled || Model.Reviewing) return;
+            if (group.IsChecked == true) chosen.UnionWith(items); else chosen.ExceptWith(items);
+            UpdateSelection();
+        }
+        group.Checked += GroupChanged;
+        group.Unchecked += GroupChanged;
         var rows = new List<(Entry item, CheckBox check)>();
         if (items.Length > 0)
             content.Children.Add(FileList($"查看候选文件（{items.Length:N0}）", items.Length, n =>
@@ -80,11 +88,14 @@ public partial class MainWindow
                     VerticalContentAlignment = VerticalAlignment.Center
                 };
                 AutomationProperties.SetName(check, Path.GetFileName(item.Path));
-                check.Click += (_, _) =>
+                void FileChanged(object sender, RoutedEventArgs e)
                 {
+                    if (refreshing || !check.IsEnabled || Model.Reviewing) return;
                     if (check.IsChecked == true) chosen.Add(item); else chosen.Remove(item);
                     UpdateSelection();
-                };
+                }
+                check.Checked += FileChanged;
+                check.Unchecked += FileChanged;
                 rows.Add((item, check));
                 return FileCard(check, item.Path, item.Metadata, item.Verdict);
             }, "Candidates-" + rule.Folder));
@@ -138,7 +149,13 @@ public partial class MainWindow
         return Gap(panel, 12);
     }
 
-    private void UpdateSelection() { foreach (var refresh in updateChecks) refresh(); }
+    private void UpdateSelection()
+    {
+        if (refreshing) return;
+        refreshing = true;
+        try { foreach (var refresh in updateChecks) refresh(); }
+        finally { refreshing = false; }
+    }
 
     private async void Review()
     {

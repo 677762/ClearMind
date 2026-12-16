@@ -46,6 +46,7 @@ internal static partial class Program
     private static void Click(ButtonBase button)
     {
         Check(button.IsEnabled);
+        if (button is CheckBox box) box.IsChecked = box.IsChecked != true;
         button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
     }
 
@@ -135,7 +136,6 @@ internal static partial class Program
                 Check(Find<TextBlock>(panels[1]).Any(b => b.Text.Contains("不足 14 天")));
                 Check(Find<TextBlock>(panels[1]).Any(b => b.Text.Contains("项目源码")));
                 var one = Find<CheckBox>(panels[0]).First();
-                one.IsChecked = false;
                 Click(one);
                 Check(group.IsChecked == null);
                 var chosen = w.Model.Chosen.Single();

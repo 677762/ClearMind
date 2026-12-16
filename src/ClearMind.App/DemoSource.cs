@@ -53,7 +53,7 @@ internal sealed class DemoSource : IFileSource, IRecordStore
     public Analysis Analyze(string folder, CancellationToken token, IProgress<ProgressInfo>? progress)
     {
         var files = stamps.Where(s => s.Key.StartsWith(@"D:\", StringComparison.Ordinal))
-            .Select(s => new LargeFile(s.Key, s.Value.Length, s.Value.LastWrite)).ToArray();
+            .Select(s => new LargeFile(s.Key, s.Value.Length, s.Value.LastWrite.ToLocalTime())).ToArray();
         return new(@"D:\Downloads", [new(@"D:\Downloads\安装包", 1250 * MB, 1),
             new(@"D:\Downloads\视频素材", 860 * MB, 1)], files, files.Length, new(0, 0, 0, 0),
             files.Sum(f => f.Length), false, []);

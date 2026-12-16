@@ -87,13 +87,35 @@ internal static partial class Program
             s.Add(@"Temp\replaced.tmp", text: "another");
             s.Add(@"Temp\updated.tmp", text: "changed");
             File.AppendAllText(size, "!");
-            var before = new[] { replace, change, locked, size }.ToDictionary(x => x, Samples.Hash);
+            var late = s.Add(@"Temp\late.tmp");
+            string[] paths = [replace, change, locked, size, late];
+            var before = Snapshot(s, "05-before", paths);
             using (File.Open(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
                 var report = s.Engine.ConfirmAndRun(batch, default);
                 Check(report.Summary is { Selected: 4, Skipped: 4, Succeeded: 0 } && report.Issues.Count == 4, string.Join(", ", report.Issues));
             }
-            Check(before.All(x => Samples.Hash(x.Key) == x.Value));
+            Same(before, Snapshot(s, "05-after", paths));
+        });
+
+        Test("05 | 64 same-size rewrites restoring last-write timestamps must all survive", () =>
+        {
+            var s = new Samples();
+            var paths = Enumerable.Range(0, 64).Select(n => s.Add($@"Temp\rapid-{n:00}.tmp", text: "previous")).ToArray();
+            var scan = s.Engine.Scan();
+            Check(scan.Items.Count == paths.Length);
+            var batch = s.Engine.Freeze(scan, scan.Items);
+            foreach (var item in batch.Items)
+            {
+                File.WriteAllText(item.Path, "modified");
+                File.SetLastWriteTimeUtc(item.Path, item.Metadata.LastWrite);
+            }
+            var before = Snapshot(s, "05-fast-before", paths);
+            int journals = scan.Items.Count(i => i.Metadata.UpdateSequence != null);
+            var result = s.Engine.ConfirmAndRun(batch, default);
+            Console.WriteLine($"Same-length rewrites: {journals} with USN, {paths.Length-journals} stable snapshots, {result.Summary.Skipped} skipped.");
+            Check(result.Summary is { Succeeded: 0, Skipped: 64, Failed: 0, Pending: 0 });
+            Same(before, Snapshot(s, "05-fast-after", paths));
         });
 
         Test("new hard link, protection, attributes or missing file", () =>
@@ -132,12 +154,37 @@ internal static partial class Program
             Check(File.Exists(path));
         });
 
+        Test("03,06 | frozen but unconfirmed, cross-session and concurrent authorization are rejected", () =>
+        {
+            var s = new Samples();
+            string[] paths = [s.Add(@"Temp\one.tmp"), s.Add(@"Temp\sub\one.tmp"), s.Add(@"other\one.tmp"),
+                s.Add(@"Temp\Saves\one.tmp"), s.Add(@"Temp\one.sav.tmp")];
+            s.Protected = [Path.Combine(s.Temp, "Saves")];
+            var before = Snapshot(s, "03-before", paths);
+            var scan = s.Engine.Scan();
+            Check(scan.Items.Count == 1 && scan.Items[0].Path == paths[0]);
+            var batch = s.Engine.Freeze(scan, scan.Items);
+            var execution = s.Engine.Execution;
+            Rejected(() => execution.Execute(batch, default));
+            var other = new Samples().Engine.Execution;
+            Rejected(() => other.Authorize(batch));
+            Rejected(() => other.Freeze(scan, scan.Items));
+            execution.Authorize(batch);
+            Rejected(() => execution.Authorize(batch));
+            Rejected(() => execution.Freeze(scan, scan.Items));
+            Rejected(() => other.Execute(batch, default));
+            execution.Discard(batch);
+            Rejected(() => execution.Execute(batch, default));
+            Same(before, Snapshot(s, "03-after", paths));
+        });
+
         Test("stop after one and simultaneous repeat", () =>
         {
             var s = new Samples();
             var paths = Enumerable.Range(0, 4).Select(i => s.Add($@"Temp\{i}.tmp")).ToArray();
             var scan = s.Engine.Scan();
             var batch = s.Engine.Freeze(scan, scan.Items);
+            var before = Snapshot(s, "06-before", paths);
             using var cts = new CancellationTokenSource();
             var r = s.Engine.ConfirmAndRun(batch, cts.Token, new Callback(_ =>
             {
@@ -146,6 +193,8 @@ internal static partial class Program
             })).Summary;
             Check(r.Selected == r.Succeeded + r.Skipped + r.Failed + r.Pending && r.Pending == 3 && r.Succeeded == 1);
             Check(paths.Count(File.Exists) == 3);
+            before.Remove(Path.GetRelativePath(s.Root, batch.Items[0].Path));
+            Same(before, Snapshot(s, "06-after", paths));
         });
 
         Test("missing directory, invalid protection data and I/O error", () =>

@@ -7,7 +7,7 @@ namespace ClearMind.Core;
 
 internal readonly record struct FileId(ulong Volume, ulong Low, ulong High);
 internal readonly record struct Stamp(FileId Id, long Length, long Written, long Changed,
-                                       long Created, FileAttributes Attributes, uint Links, long Allocated)
+                                       long Created, FileAttributes Attributes, uint Links, long Allocated, long? UpdateSequence = null)
 {
     internal DateTime LastWrite => DateTime.FromFileTimeUtc(Written);
 }
@@ -173,7 +173,39 @@ internal static class LocalFiles
         }
         if (allocated < 0) throw new BoundaryException("无法核实分配空间");
         return new Stamp(Identity(handle), standard.EndOfFile, info.WriteTime, info.ChangeTime,
-                         info.CreationTime, info.Attributes, standard.Links, allocated);
+                         info.CreationTime, info.Attributes, standard.Links, allocated, ReadUpdateSequence(handle));
+    }
+
+    // A same-length rewrite can restore LastWriteTime and land in the same filesystem
+    // clock tick. Compare the per-file USN when the volume has an active change journal.
+    // This request has no volume-wide access and does not enable or modify the journal.
+    private static long? ReadUpdateSequence(SafeFileHandle handle)
+    {
+        const uint ReadFileUsnData = 0x000900EB;
+        var buffer = new byte[1024];
+        uint supportedVersions = (3u << 16) | 2u;
+        if (!DeviceIoControl(handle, ReadFileUsnData, ref supportedVersions, 4, buffer, (uint)buffer.Length,
+            out var size, IntPtr.Zero) || size < 32) return null;
+        int offset = BitConverter.ToUInt16(buffer, 4) switch { 2 => 24, 3 => 40, _ => -1 };
+        if (offset < 0 || size < offset + 8 || BitConverter.ToUInt32(buffer, 0) < offset + 8) return null;
+        long sequence = BitConverter.ToInt64(buffer, offset);
+        return sequence > 0 ? sequence : null;
+    }
+
+    // Some NTFS volumes do not maintain a USN journal. Never offer a snapshot from
+    // the current timestamp tick. Only freshly touched, otherwise eligible files need
+    // a second metadata read; a whole directory usually settles in one such interval.
+    internal static bool Stable(SafeFileHandle handle, Stamp stamp, CancellationToken token)
+    {
+        if (stamp.UpdateSequence != null) return true;
+        if (stamp.Changed <= 0) return false;
+        const long window = 100 * TimeSpan.TicksPerMillisecond;
+        long age = DateTime.UtcNow.ToFileTimeUtc() - stamp.Changed;
+        if (age < 0) return false;
+        if (age >= window) return true;
+        if (token.WaitHandle.WaitOne((int)((window - age) / TimeSpan.TicksPerMillisecond) + 1))
+            token.ThrowIfCancellationRequested();
+        return DateTime.UtcNow.ToFileTimeUtc() - stamp.Changed >= window && Read(handle) == stamp;
     }
 
     internal static FileAttributes Attributes(SafeFileHandle handle) => Basic(handle).Attributes;
@@ -218,4 +250,7 @@ internal static class LocalFiles
     private static extern uint CfGetPlaceholderStateFromAttributeTag(FileAttributes attributes, uint tag);
     [DllImport("kernel32", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     private static extern bool GetId(SafeFileHandle handle, int kind, out IdInfo data, uint size);
+    [DllImport("kernel32", SetLastError = true)]
+    private static extern bool DeviceIoControl(SafeFileHandle handle, uint code, ref uint input, uint inputBytes,
+        [Out] byte[] output, uint outputBytes, out uint returned, IntPtr overlapped);
 }

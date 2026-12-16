@@ -48,8 +48,14 @@ internal static partial class Program
                 Check(GetTag(handle, 9, out var info, 8));
                 uint state = CfGetPlaceholderStateFromAttributeTag(info.Attributes, info.Tag);
                 Console.WriteLine($"Cloud placeholder flags 0x{(uint)info.Attributes:X}, state 0x{state:X}.");
-                Check(state != uint.MaxValue && (state & 0x11) == 0x11);
-                return state;
+                // Windows may virtualize the reparse tag for non-provider processes. Ask
+                // the Cloud Files API directly for the authoritative on-disk byte count.
+                var buffer = new byte[8192];
+                Marshal.ThrowExceptionForHR(CfGetPlaceholderInfo(handle, 1, buffer, (uint)buffer.Length, out var written));
+                long present = BitConverter.ToInt64(buffer);
+                Console.WriteLine($"Cloud Files reports {present} local bytes of 1048576.");
+                Check(written >= 8 && present == 0 && LocalFiles.IsCloud(info.Attributes));
+                return (uint)info.Attributes;
             }
             uint before = State();
             var result = Analyzer.Walk(dir, default);
@@ -104,6 +110,9 @@ internal static partial class Program
     private static extern int CfCreatePlaceholders(string dir, ref Placeholder placeholder, uint count, uint flags, out uint processed);
     [DllImport("cldapi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int CfUnregisterSyncRoot(string dir);
+    [DllImport("cldapi.dll", ExactSpelling = true)]
+    private static extern int CfGetPlaceholderInfo(Microsoft.Win32.SafeHandles.SafeFileHandle file, int kind,
+        [Out] byte[] info, uint capacity, out uint written);
     [DllImport("cldapi.dll", ExactSpelling = true)]
     private static extern uint CfGetPlaceholderStateFromAttributeTag(FileAttributes attributes, uint tag);
     [DllImport("kernel32", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]

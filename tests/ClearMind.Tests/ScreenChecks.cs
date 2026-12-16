@@ -1,7 +1,6 @@
 using ClearMind.Core;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -27,15 +26,14 @@ internal static partial class Program
             var confirm = Find<Button>(window.Footer).Single(x => Equals(x.Content, "核对并清理"));
             var group = Find<CheckBox>(window.Body).First();
             Check(group.IsChecked == false && !confirm.IsEnabled && !confirm.IsDefault);
-            group.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, group));
+            Click(group);
             Check(confirm.IsEnabled && group.IsChecked == true);
             var panel = Find<Expander>(window.Body).First();
             Capture(window, "selected");
             panel.IsExpanded = true;
             Capture(window, "expanded");
             var item = Find<CheckBox>(panel).First();
-            item.IsChecked = false;
-            item.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, item));
+            Click(item);
             var selected = window.Model.Chosen;
             Check(group.IsChecked == null && selected.Count == 1);
             var batch = s.Engine.Freeze(scan, selected);
@@ -52,6 +50,28 @@ internal static partial class Program
             tabs[3].IsChecked = true; Capture(window, "inspect");
             tabs[4].IsChecked = true; Capture(window, "history");
             tabs[5].IsChecked = true; Capture(window, "settings");
+        });
+        Test("redacted documentation renders using synthetic demo records", () =>
+        {
+            var s = new Samples();
+            var demo = new DemoSource();
+            var window = new MainWindow(s.Root) { Height = 700, Width = 1080 };
+            window.Start([]);
+            window.Model.Scan = demo.Scan(default, null);
+            window.Model.Analysis = demo.Analyze("", default, null);
+            window.Model.Inspection = demo.Inspect(@"D:\Downloads\Win11_x64.iso");
+            var tabs = window.Navigation.Children.OfType<RadioButton>().ToArray();
+            tabs[1].IsChecked = true;
+            Capture(window, "demo-empty");
+            Click(Find<CheckBox>(window.Body).First());
+            Capture(window, "demo-selection");
+            tabs[2].IsChecked = true;
+            Capture(window, "demo-folders");
+            Click(GetButton(window.Body, "大文件 Top 20"));
+            Capture(window, "demo-files");
+            tabs[3].IsChecked = true;
+            Capture(window, "demo-inspect");
+            window.Close();
         });
         ExecutionChecks();
     }

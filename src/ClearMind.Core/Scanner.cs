@@ -63,7 +63,7 @@ internal sealed class Cleaner(LocalContext context) : IFileSource
                 foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.TopDirectoryOnly))
                 {
                     token.ThrowIfCancellationRequested();
-                    var inspected = ReadOne(file.FullName, guard.Id, started, exclusions, file.Attributes);
+                    var inspected = ReadOne(file.FullName, guard.Id, started, exclusions, file.Attributes, token);
                     if (inspected is { Metadata: { } stamp, Verdict.Eligible: true })
                     {
                         results.Add(new(inspected.Path, rule, stamp, guard.Id, inspected.Verdict));
@@ -94,7 +94,7 @@ internal sealed class Cleaner(LocalContext context) : IFileSource
         return scan;
     }
 
-    private Inspection ReadOne(string input, FileId parent, DateTime at, string[] exclusions, FileAttributes attributes)
+    private Inspection ReadOne(string input, FileId parent, DateTime at, string[] exclusions, FileAttributes attributes, CancellationToken token = default)
     {
         try
         {
@@ -106,7 +106,10 @@ internal sealed class Cleaner(LocalContext context) : IFileSource
             using var handle = LocalFiles.OpenFile(path);
             var stamp = LocalFiles.Read(handle);
             if (parent.Volume != stamp.Id.Volume) throw new LocalFiles.BoundaryException("文件与目录位于不同卷");
-            return new(path, stamp, Catalog.Explain(Root, path, stamp, at, exclusions));
+            var verdict = Catalog.Explain(Root, path, stamp, at, exclusions);
+            if (verdict.Eligible && !LocalFiles.Stable(handle, stamp, token))
+                return new(path, stamp, Catalog.Unavailable(path, "无法取得稳定的文件状态，请稍后重新扫描"));
+            return new(path, stamp, verdict);
         }
         catch (Exception ex) when (LocalFiles.Expected(ex))
         {
