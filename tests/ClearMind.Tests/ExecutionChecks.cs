@@ -1,0 +1,181 @@
+using System.Diagnostics;
+using ClearMind.Core;
+
+namespace ClearMind.Tests;
+
+internal static partial class Program
+{
+    private sealed class Callback(Action<ProgressInfo> callback) : IProgress<ProgressInfo>
+    {
+        public void Report(ProgressInfo value) => callback(value);
+    }
+
+    private static void Rejected(Action action)
+    {
+        try { action(); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception("Stale, forged or repeated operation accepted");
+    }
+
+    private static void Junction(string link, string target)
+    {
+        var process = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"cmd.exe"))
+            { UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true, WorkingDirectory=Path.GetDirectoryName(link)! };
+        Check(Path.GetDirectoryName(link)==Path.GetDirectoryName(target));
+        // Names are fixed by the test. A junction does not require Developer Mode.
+        Check(Path.GetFileName(link)=="Temp" && Path.GetFileName(target)=="other");
+        process.Arguments="/d /c mklink /J Temp other";
+        using var p=Process.Start(process)!;
+        p.WaitForExit();
+        Check(p.ExitCode==0,"Test junction could not be created");
+    }
+
+    static partial void ExecutionChecks()
+    {
+        Test("directory junction, including replacement after scan", () =>
+        {
+            var s=new Samples();
+            var original=s.Add(@"Temp\old.tmp");
+            var hash=Samples.Hash(original);
+            var scan=s.Engine.Scan();
+            var batch=s.Engine.Freeze(scan,scan.Items);
+            var target=Path.Combine(s.Root,"other");
+            Directory.Move(s.Temp,target);
+            Junction(s.Temp,target);
+            var report=s.Engine.Execute(batch,default);
+            Check(report.Summary.Skipped==1 && s.Engine.Scan().Items.Count==0);
+            Check(!s.Engine.Inspect(original).Verdict.Eligible);
+            Check(Analyzer.Walk(s.Temp,default).Count==0);
+            Check(Samples.Hash(Path.Combine(target,"old.tmp"))==hash);
+        });
+
+        Test("outside, unselected, added and re-submitted files", () =>
+        {
+            var s=new Samples();
+            var selected=s.Add(@"Temp\selected.tmp");
+            var keep=s.Add(@"Temp\unselected.tmp");
+            var outside=s.Add(@"elsewhere\selected.tmp");
+            var scan=s.Engine.Scan();
+            var selection=scan.Items.Where(x=>x.Path==selected).ToList();
+            var batch=s.Engine.Freeze(scan,selection);
+            selection.Add(scan.Items.Single(i=>i.Path==keep));
+            var added=s.Add(@"Temp\added.tmp");
+            var before=new[]{keep,added,outside}.ToDictionary(x=>x,Samples.Hash);
+            var result=s.Engine.Execute(batch,default);
+            Check(result.Summary is {Selected:1,Succeeded:1,Deleted:7,Skipped:0,Failed:0,Pending:0} && !File.Exists(selected),
+                string.Join("\n",result.Issues));
+            Check(before.All(x=>Samples.Hash(x.Key)==x.Value));
+            Rejected(()=>s.Engine.Execute(batch,default));
+            Rejected(()=>s.Engine.Freeze(scan,selection));
+            var win = new MainWindow(s.Root);
+            win.Start([]);
+            Assign(win,"report",result);
+            win.Navigation.Children.OfType<System.Windows.Controls.RadioButton>().ElementAt(1).IsChecked=true;
+            Capture(win,"report");
+        });
+
+        Test("changed, replaced and busy items", () =>
+        {
+            var s=new Samples();
+            var replace=s.Add(@"Temp\replaced.tmp");
+            var change=s.Add(@"Temp\updated.tmp");
+            var locked=s.Add(@"Temp\locked.tmp");
+            var size=s.Add(@"Temp\size.tmp");
+            var scan=s.Engine.Scan();
+            var batch=s.Engine.Freeze(scan,scan.Items);
+            File.Move(replace,Path.Combine(s.Root,"old"));
+            s.Add(@"Temp\replaced.tmp",text:"another");
+            s.Add(@"Temp\updated.tmp",text:"changed");
+            File.AppendAllText(size,"!");
+            var before=new[]{replace,change,locked,size}.ToDictionary(x=>x,Samples.Hash);
+            using (File.Open(locked,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+            {
+                var report=s.Engine.Execute(batch,default);
+                Check(report.Summary is { Selected:4,Skipped:4,Succeeded:0 } && report.Issues.Count==4, string.Join(", ",report.Issues));
+            }
+            Check(before.All(x=>Samples.Hash(x.Key)==x.Value));
+        });
+
+        Test("new hard link, protection, attributes or missing file", () =>
+        {
+            var s=new Samples();
+            var linked=s.Add(@"Temp\link.tmp");
+            var keep=s.Add(@"Temp\protect.tmp");
+            var missing=s.Add(@"Temp\missing.tmp");
+            var readOnly=s.Add(@"Temp\read-only.tmp");
+            var scan=s.Engine.Scan();
+            var batch=s.Engine.Freeze(scan,scan.Items);
+            Check(CreateHardLinkW(Path.Combine(s.Root,"other"),linked,IntPtr.Zero));
+            s.Protected=[keep];
+            File.Move(missing,Path.Combine(s.Root,"moved"));
+            File.SetAttributes(readOnly,FileAttributes.ReadOnly);
+            var report=s.Engine.Execute(batch,default);
+            Check(report.Summary is { Selected:4,Skipped:4,Succeeded:0 });
+            Check(new[]{linked,keep,readOnly}.All(File.Exists));
+            File.SetAttributes(readOnly,FileAttributes.Normal);
+        });
+
+        Test("cancel, forgery and stale scan", () =>
+        {
+            var s=new Samples();
+            var path=s.Add(@"Temp\one.tmp");
+            var scan=s.Engine.Scan();
+            var batch=s.Engine.Freeze(scan,scan.Items);
+            s.Engine.Discard(batch);
+            Rejected(()=>s.Engine.Execute(batch,default));
+            Rejected(()=>s.Engine.Freeze(scan,[]));
+            Rejected(()=>s.Engine.Freeze(scan,[scan.Items[0] with { Path=Path.Combine(s.Root,"other.tmp") }]));
+            Rejected(()=>s.Engine.Execute(new Batch(scan,scan.Items),default));
+            var old=s.Engine.Freeze(scan,scan.Items);
+            s.Engine.Scan();
+            Rejected(()=>s.Engine.Execute(old,default));
+            Check(File.Exists(path));
+        });
+
+        Test("stop after one and simultaneous repeat", () =>
+        {
+            var s=new Samples();
+            var paths=Enumerable.Range(0,4).Select(i=>s.Add($@"Temp\{i}.tmp")).ToArray();
+            var scan=s.Engine.Scan();
+            var batch=s.Engine.Freeze(scan,scan.Items);
+            using var cts=new CancellationTokenSource();
+            var r=s.Engine.Execute(batch,cts.Token,new Callback(_=> {
+                Rejected(()=>s.Engine.Execute(batch,default));
+                cts.Cancel();
+            })).Summary;
+            Check(r.Selected==r.Succeeded+r.Skipped+r.Failed+r.Pending && r.Pending==3 && r.Succeeded==1);
+            Check(paths.Count(File.Exists)==3);
+        });
+
+        Test("missing directory, invalid protection data and I/O error", () =>
+        {
+            var s=new Samples();
+            Check(s.Engine.Scan().Items.Count==0);
+            var file=s.Add(@"Temp\safe.tmp");
+            var store=new Storage(s.Root);
+            store.Save(Settings.Default);
+            var engine=new Cleaner(s.Root,()=>store.Load().ProtectedPaths,new FixedClock());
+            var scan=engine.Scan();
+            var batch=engine.Freeze(scan,scan.Items);
+            File.WriteAllText(Path.Combine(s.Root,"ClearMind","settings.json"),"{");
+            var report=engine.Execute(batch,default);
+            Check(report.Summary.Skipped==1 && File.Exists(file));
+        });
+
+        Test("read-only launch flag and unsupported commands", () =>
+        {
+            var s=new Samples();
+            var path=s.Add(@"Temp\keep.tmp");
+            var window=new MainWindow(s.Root);
+            window.Start(["--delete",path]);
+            Check(window.Heading.Text=="工具箱" && File.Exists(path));
+            var scan=s.Engine.Scan();
+            Assign(window,"scan",scan);
+            Assign(window,"previewOnly",true);
+            window.Navigation.Children.OfType<System.Windows.Controls.RadioButton>().ElementAt(1).IsChecked=true;
+            Capture(window,"preview");
+            Check(!Find<System.Windows.Controls.Button>(window.Footer).Any());
+            Check(Find<System.Windows.Controls.CheckBox>(window.Body).All(box=>!box.IsEnabled));
+        });
+    }
+}
