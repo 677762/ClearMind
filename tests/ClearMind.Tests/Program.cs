@@ -145,6 +145,7 @@ internal static partial class Program
         MoreTests();
         ExtraChecks(args);
         WorkflowChecks();
+        TempReviewChecks();
         ReadOnlyChecks(args);
         PackageChecks(args);
         Console.WriteLine($"Passed {passed}, failed {failed}");

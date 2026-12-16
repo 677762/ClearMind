@@ -52,6 +52,9 @@ internal static partial class Program
                 var result = s.Engine.Scan();
                 Check(result.Items.Count == 0 && result.Issues.Count > 0);
                 Check(!s.Engine.Inspect(alias).Verdict.Eligible && Analyzer.Walk(s.Temp, default).Count == 0);
+                Directory.CreateSymbolicLink(Path.Combine(s.Temp, "nested"), Path.GetDirectoryName(target)!);
+                var full = new Cleaner(new LocalContext(s.Root, () => [], new FixedClock())).ScanTemp();
+                Check(full.Items.Count == 0 && full.Rejected.Count == 2 && Samples.Hash(target) == hash);
                 Check(Samples.Hash(target) == hash);
             });
         }

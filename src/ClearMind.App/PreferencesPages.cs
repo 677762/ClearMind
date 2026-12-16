@@ -72,10 +72,11 @@ public partial class MainWindow
         Body.Children.Add(Card(Stack(Split(Text("清理记录", 18, bold: true), clear),
             Gap(remember, 12), Text("关闭后不再保存新的汇总。清空记录只移除本机汇总，原文件和设置保持不变。", 14, Muted, top: 12))));
         Body.Children.Add(Card(Stack(Text("清理范围", 18, bold: true),
-            Text("仅检查当前用户 Temp 第一层满 14 天的 .tmp 和 CrashDumps 第一层满 30 天的 .dmp。", 14, Muted, top: 12),
-            Text("内置存档、源码与虚拟环境保护。不会跟随链接或请求管理员权限。", 14, Muted, top: 8)), 16));
+            Text("Temp 分类扫描包含子目录。可手选旧临时文件、日志和部分缓存。不建议删除的项目需要单独确认。", 14, Muted, top: 12),
+            Text("快速扫描仅检查 Temp 第一层满 14 天的 .tmp 和 CrashDumps 第一层满 30 天的 .dmp。", 14, Muted, top: 8),
+            Text("不会删除文件夹、链接、虚拟磁盘、源码、存档等受保护项目，不请求管理员权限。", 14, Muted, top: 8)), 16));
         if (settings.ProtectedPaths.Length > 0)
             Body.Children.Add(Text($"沿用旧版的 {settings.ProtectedPaths.Length} 条保护设置。", 14, Teal, top: 14));
-        Body.Children.Add(Text($"净空 ClearMind　·　v0.1.0-preview.2　·　规则 v{Catalog.Version}", 13, Muted, top: 18));
+        Body.Children.Add(Text($"净空 ClearMind　·　v0.2.0-preview.1　·　规则 v{Catalog.Version}", 13, Muted, top: 18));
     }
 }

@@ -14,7 +14,7 @@ public partial class MainWindow
         var copy = ActionButton("复制报告", () => CopyReport(result), "Neutral");
         copy.ToolTip = "包含跳过和失败的文件路径，请留意剪贴板隐私。";
         Actions.Children.Add(copy);
-        Actions.Children.Add(ActionButton("重新扫描", Scan, "Primary", 10));
+        Actions.Children.Add(ActionButton("重新扫描", Rescan, "Primary", 10));
         Body.Children.Add(Card(Stack(Text(Counts(r), 18, bold: true),
             Text($"已删除文件实际占用 {Size(r.Deleted)}", 18, Teal, true, 22),
             Text("磁盘可用空间" + Delta(r.FreeChange), 16, bold: true, top: 12),

@@ -89,6 +89,13 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     }
 
 #if EXECUTION
+    internal void AcknowledgeRisk(Batch batch)
+    {
+        if (PreviewOnly || !Reviewing || !ReferenceEquals(Scan, batch.Source) ||
+            !Chosen.SetEquals(batch.Items)) throw new InvalidOperationException();
+        executor.AcknowledgeRisk(batch);
+    }
+
     internal void Confirm(Batch batch)
     {
         if (PreviewOnly || !Reviewing || !ReferenceEquals(Scan, batch.Source) ||

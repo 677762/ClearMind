@@ -3,7 +3,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0-preview.2</Version>
+    <Version>0.2.0-preview.1</Version>
     <Authors>ClearMind</Authors>
     <DebugType>embedded</DebugType>
     <PathMap>$(MSBuildThisFileDirectory)=/src/</PathMap>

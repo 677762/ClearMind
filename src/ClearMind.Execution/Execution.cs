@@ -5,7 +5,7 @@ namespace ClearMind.Execution;
 internal sealed partial class Executor(Cleaner scanner)
 {
     private readonly object gate = new();
-    private Batch? prepared, authorized;
+    private Batch? prepared, riskReviewed, authorized;
 
     internal Batch Freeze(ScanResult source, IEnumerable<Entry> selection)
     {
@@ -13,6 +13,7 @@ internal sealed partial class Executor(Cleaner scanner)
         {
             scanner.RequireCurrent(source);
             if (authorized != null) throw new InvalidOperationException();
+            riskReviewed = null;
             return prepared = new Batch(source, selection);
         }
     }
@@ -22,7 +23,19 @@ internal sealed partial class Executor(Cleaner scanner)
         lock (gate)
         {
             if (ReferenceEquals(prepared, batch)) prepared = null;
+            if (ReferenceEquals(riskReviewed, batch)) riskReviewed = null;
             if (ReferenceEquals(authorized, batch)) authorized = null;
+        }
+    }
+
+    internal void AcknowledgeRisk(Batch batch)
+    {
+        lock (gate)
+        {
+            if (!ReferenceEquals(prepared, batch) || !batch.NeedsRiskReview || riskReviewed != null)
+                throw new InvalidOperationException();
+            scanner.RequireCurrent(batch.Source);
+            riskReviewed = batch;
         }
     }
 
@@ -32,7 +45,8 @@ internal sealed partial class Executor(Cleaner scanner)
         {
             if (prepared == null || !ReferenceEquals(prepared, batch)) throw new InvalidOperationException();
             scanner.RequireCurrent(batch.Source);
-            prepared = null;
+            if (batch.NeedsRiskReview && !ReferenceEquals(riskReviewed, batch)) throw new InvalidOperationException();
+            riskReviewed = prepared = null;
             authorized = batch;
         }
     }
@@ -58,7 +72,7 @@ internal sealed partial class Executor(Cleaner scanner)
             if (token.IsCancellationRequested) break;
             try
             {
-                var reason = ProcessOne(root, context, item, batch.Source.Started);
+                var reason = ProcessOne(root, context, item, batch.Source);
                 if (reason == null) { success++; bytes += item.Metadata.Allocated; }
                 else { skipped++; issues.Add($"跳过 · {reason}　{item.Path}"); }
             }

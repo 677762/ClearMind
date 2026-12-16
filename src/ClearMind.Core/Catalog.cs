@@ -5,6 +5,7 @@ namespace ClearMind.Core;
 internal sealed record Rule(string Folder, string Extension, int Days, string Title, string Purpose,
                             string Impact, string Suggestion)
 {
+    internal Risk Level { get; init; } = Risk.Quick;
     internal string Location => $@"%LOCALAPPDATA%\{Folder}\*{Extension}";
 }
 
@@ -31,7 +32,7 @@ internal static class Catalog
         // A bad package must never broaden scope or shorten either retention period.
         if (rules?.Cleanup is not [{ Folder: "Temp", Extension: ".tmp", Days: 14 },
                                     { Folder: "CrashDumps", Extension: ".dmp", Days: 30 }] ||
-            rules.Protection is not { Length: >= 3 } || rules.Explanation is not { Length: >= 7 } ||
+            rules.Cleanup.Any(r => r.Level != Risk.Quick) || rules.Protection is not { Length: >= 3 } || rules.Explanation is not { Length: >= 7 } ||
             !System.Version.TryParse(rules.Version, out _)) throw new InvalidDataException("规则无效");
         return rules;
     }
@@ -72,6 +73,9 @@ internal static class Catalog
             ? $"临时副本的原扩展名为 {ext}" : $"扩展名为 {ext}");
     }
 
+    internal static string? ProtectedType(string path) =>
+        Describe(path, false) is { Kind: "保护规则" } match ? match.Title : null;
+
     internal static Verdict Explain(string root, string path, Stamp stamp, DateTime utc, IEnumerable<string> exclusions)
     {
         var rule = Match(root, path);
@@ -84,6 +88,7 @@ internal static class Catalog
                 "未匹配已知规则，未读取文件内容。", "删除影响未知。", "请保留并向文件来源方确认。", false,
                 Reason: "不符合指定目录和扩展名，无法判断用途，建议保留");
 
+        if (TempPolicy.ProtectedName(path) is { } protection) return TempPolicy.Explain(protection);
         string? reason = stamp.Links != 1 ? "存在其他硬链接或链接数异常"
             : (stamp.Attributes & (FileAttributes.System | FileAttributes.Hidden | FileAttributes.ReadOnly |
                                     FileAttributes.Encrypted | FileAttributes.Device | FileAttributes.Directory | LocalFiles.Indirect)) != 0

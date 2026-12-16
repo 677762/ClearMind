@@ -19,7 +19,7 @@
      <Ellipse Fill="#67DEC1" Height="8" Width="8" Margin="0,0,10,0"/>
      <TextBlock Foreground="#C7DCE4" FontSize="13" Text="本地运行"/>
     </StackPanel>
-    <TextBlock Margin="18,6,0,0" Foreground="#9CB7C4" FontSize="12" Text="v0.1  预览 2"/>
+    <TextBlock Margin="18,6,0,0" Foreground="#9CB7C4" FontSize="12" Text="v0.2  预览 1"/>
    </StackPanel>
    <StackPanel x:Name="Navigation" RadioButton.Checked="SelectPage">
     <RadioButton Style="{StaticResource Nav}" Tag="&#xE80F;" Content="工具箱"/>
@@ -33,13 +33,16 @@
   </DockPanel>
   <Grid Grid.Column="1" Margin="34,30,34,26">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <DockPanel Margin="0,0,0,24">
+   <StackPanel>
+    <DockPanel Margin="0,0,0,18">
     <StackPanel x:Name="Actions" Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center"/>
     <StackPanel VerticalAlignment="Center">
      <TextBlock x:Name="Heading" Text="{Binding Heading}" FontSize="28" FontWeight="Bold"/>
      <TextBlock x:Name="Subtitle" Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" Margin="0,7,8,0"/>
     </StackPanel>
-   </DockPanel>
+    </DockPanel>
+    <StackPanel x:Name="FilterBar"/>
+   </StackPanel>
    <ScrollViewer Grid.Row="1" x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" PanningMode="VerticalOnly">
     <StackPanel x:Name="Body" Margin="0,0,4,0"/>
    </ScrollViewer>

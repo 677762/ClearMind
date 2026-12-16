@@ -56,7 +56,7 @@ internal static partial class Program
                 ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             }
 
-            Invoke(Find(window, "开始扫描", ControlType.Button));
+            Invoke(Find(window, "快速扫描", ControlType.Button));
             var group = Find(window, "Candidates-Temp", ControlType.Group, true);
             var review = Find(window, "核对并清理", ControlType.Button);
             Check(!review.Current.IsEnabled && File.Exists(file));

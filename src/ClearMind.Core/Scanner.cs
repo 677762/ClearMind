@@ -1,11 +1,13 @@
 namespace ClearMind.Core;
 
 internal sealed record Entry(string Path, Rule Rule, Stamp Metadata, FileId Parent, Verdict Verdict);
-internal sealed record Inspection(string Path, Stamp? Metadata, Verdict Verdict, bool IsDirectory = false);
+internal sealed record Inspection(string Path, Stamp? Metadata, Verdict Verdict, bool IsDirectory = false, Rule? TempRule = null);
 internal sealed record Rejection(Rule Group, Inspection File);
 internal sealed record ScanResult(DateTime Started, IReadOnlyList<Entry> Items, IReadOnlyList<Rejection> Rejected,
-                                  IReadOnlyList<string> Issues)
+                                  IReadOnlyList<string> Issues, FileId? TempRoot = null)
 {
+    internal bool IsTemp => TempRoot.HasValue;
+    internal long MeasuredBytes => Items.Sum(e => e.Metadata.Allocated) + Rejected.Sum(e => e.File.Metadata?.Allocated ?? 0);
     internal int Examined => Items.Count + Rejected.Count;
     internal int Skipped => Rejected.Count;
 }
@@ -20,7 +22,7 @@ internal interface IFileSource
     void Invalidate();
 }
 
-internal sealed class Cleaner(LocalContext context) : IFileSource
+internal sealed partial class Cleaner(LocalContext context) : IFileSource
 {
     internal LocalContext Context => context;
     public string Root => context.Root;
@@ -123,7 +125,12 @@ internal sealed class Cleaner(LocalContext context) : IFileSource
         {
             var path = LocalFiles.Normalize(input);
             using var guard = new LocalFiles.DirectoryGuard(Path.GetDirectoryName(path) ?? path);
-            return ReadOne(path, guard.Id, context.Clock.GetUtcNow().UtcDateTime, context.Protections(), File.GetAttributes(path));
+            var now = context.Clock.GetUtcNow().UtcDateTime;
+            var exclusions = context.Protections();
+            var detail = ReadOne(path, guard.Id, now, exclusions, File.GetAttributes(path));
+            if (detail.Metadata is not { } stamp || !TempPolicy.Contains(Root, path)) return detail;
+            var group = TempPolicy.AncestorBlock(Root, Path.GetDirectoryName(path)!, exclusions) ?? TempPolicy.Classify(Root, path, stamp, now, exclusions);
+            return detail with { TempRule = group };
         }
         catch (Exception ex) when (LocalFiles.Expected(ex))
         {

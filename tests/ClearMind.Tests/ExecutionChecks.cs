@@ -39,11 +39,17 @@ internal static partial class Program
             var hash = Samples.Hash(original);
             var scan = s.Engine.Scan();
             var batch = s.Engine.Freeze(scan, scan.Items);
+            var deep = new Cleaner(new LocalContext(s.Root, () => [], new FixedClock()));
+            var full = deep.ScanTemp();
+            var executor = new Executor(deep);
+            var manual = executor.Freeze(full, full.Items);
+            executor.Authorize(manual);
             var target = Path.Combine(s.Root, "other");
             Directory.Move(s.Temp, target);
             Junction(s.Temp, target);
             var report = s.Engine.ConfirmAndRun(batch, default);
             Check(report.Summary.Skipped == 1 && s.Engine.Scan().Items.Count == 0);
+            Check(executor.Execute(manual, default).Summary.Skipped == 1 && deep.ScanTemp().Items.Count == 0);
             Check(!s.Engine.Inspect(original).Verdict.Eligible);
             Check(Analyzer.Walk(s.Temp, default).Count == 0);
             Check(Samples.Hash(Path.Combine(target, "old.tmp")) == hash);

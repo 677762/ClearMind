@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         Model.Heading = title;
         Model.Subtitle = subtitle;
         Actions.Children.Clear();
+        FilterBar.Children.Clear();
         Body.Children.Clear();
         Footer.Children.Clear();
         Scroller.ScrollToTop();
@@ -120,15 +121,25 @@ public partial class MainWindow : Window
         finally { button.IsEnabled = false; Navigation.IsEnabled = true; running = null; }
     }
 
-    private async void Scan()
+    private bool lastTemp;
+    private void Scan() => BeginScan(false);
+    private void ScanTemp() => BeginScan(true);
+    private void Rescan() => BeginScan(lastTemp);
+
+    private async void BeginScan(bool temp)
     {
         if (running != null || Model.Reviewing) return;
+        lastTemp = temp && Model.Files is Cleaner;
         Model.ResetScan();
         Model.Report = null;
         historyWarning = null;
         Reload();
         if (!settingsError)
-            Model.Scan = await Run("磁盘清理", "正在只读检查两个指定目录…", Model.Files.Scan);
+        {
+            Model.Scan = lastTemp && Model.Files is Cleaner cleaner
+                ? await Run("Temp 分类扫描", "正在检查当前用户的临时目录和子目录，仅统计文件属性…", cleaner.ScanTemp)
+                : await Run("磁盘清理", "正在只读检查两个指定目录…", Model.Files.Scan);
+        }
         ShowClean();
         if (Model.Scan == null && !settingsError) Model.Subtitle = "扫描已停止，未保留选择。";
     }

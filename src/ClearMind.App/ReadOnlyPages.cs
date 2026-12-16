@@ -189,11 +189,15 @@ public partial class MainWindow
             Body.Children.Add(Card(Split(heading, Gap(locate, left: 12)), padding: 18));
         }
         else Body.Children.Add(Card(heading, padding: 18));
-        var label = result.Eligible ? "符合清理候选条件" : "不可在净空中清理";
+        if (item.TempRule is { } temp)
+            Body.Children.Add(Card(Stack(Text("Temp 分类扫描 · " + RiskLabel(temp.Level), 16, temp.Level == Risk.Manual ? Teal : Warning, true),
+                Text(temp.Title + "　" + temp.Impact, 14, Muted, top: 6)), 12, 16));
+        var label = item.TempRule != null ? (result.Eligible ? "快速扫描可选" : "快速扫描不可选") :
+            result.Eligible ? "符合清理候选条件" : "不可在净空中清理";
         Body.Children.Add(Card(Stack(
             Split(Text($"{result.Kind} · {result.Title}", 18, Purple, true), Gap(Text(label, 14, Teal, true), left: 12)),
             Text(result.Purpose, 15, top: 10),
-            Text("判断依据", 15, bold: true, top: 16), Text(result.Evidence, 14, Muted, top: 5),
+            Text("判断依据", 15, bold: true, top: 16), Text(item.TempRule == null ? result.Evidence : result.Evidence.Replace("此类文件不纳入清理。", "此类文件不纳入快速扫描。"), 14, Muted, top: 5),
             Text("删除影响", 15, bold: true, top: 16), Text(result.Impact, 14, Muted, top: 5),
             Text(result.Decision, 15, Teal, true, 16),
             Text($"规则版本　{Catalog.Version}", 13, Muted, top: 14)), 14, 20));

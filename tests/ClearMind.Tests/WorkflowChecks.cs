@@ -120,7 +120,7 @@ internal static partial class Program
             {
                 KeyPress(w, Key.Enter);
                 Check(w.Model.Scan == null && w.Model.Heading == "工具箱");
-                Click(GetButton(w.Body, "开始扫描"));
+                Click(GetButton(w.Body, "快速扫描"));
                 Ready(w);
                 KeyPress(w, Key.Enter);
                 Check(w.Model.Scan is { Items.Count: 3, Rejected.Count: 2 } && w.Model.Chosen.Count == 0);
@@ -171,7 +171,7 @@ internal static partial class Program
             var before = Snapshot(s, "09-before", selected, keep);
             InWindow(s, w =>
             {
-                Click(GetButton(w.Body, "开始扫描"));
+                Click(GetButton(w.Body, "快速扫描"));
                 Ready(w);
                 var candidate = w.Model.Scan!.Items.Single();
                 var group = Find<CheckBox>(w.Body).First();

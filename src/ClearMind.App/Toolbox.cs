@@ -26,7 +26,11 @@ public partial class MainWindow
         }
 
         var cards = new UniformGrid { Columns = 3 };
-        cards.Children.Add(Tool("\uE74D", "磁盘清理", "检查旧临时文件和崩溃转储，逐项核对后再清理。", "开始扫描", () => { Go(Page.Clean); Scan(); }, Teal, "#DFF6F0", true));
+        if (Model.IsDemo)
+            cards.Children.Add(Tool("\uE74D", "磁盘清理", "使用演示数据练习勾选和核对。", "快速扫描", () => { Go(Page.Clean); Scan(); }, Teal, "#DFF6F0", true));
+        else
+            cards.Children.Add(Tool("\uE74D", "磁盘清理", "按类别查看 Temp 及子目录的占用，手动选择文件。", "Temp 分类扫描", () => { Go(Page.Clean); ScanTemp(); },
+                Teal, "#DFF6F0", true, () => { Go(Page.Clean); Scan(); }));
         cards.Children.Add(Gap(Tool("\uE9D2", "空间分析", "查看大文件夹排行和前 20 个大文件，在资源管理器中定位。", "选择文件夹", () => { Go(Page.Analyze); PickFolder(); }, Blue, "#E6F1FD"), left: 5, right: 5));
         cards.Children.Add(Tool("\uE721", "文件鉴定", "了解单个文件的可能用途、判断依据和删除影响。", "选择文件", () => { Go(Page.Inspect); PickFile(); }, Purple, "#F0EBFE"));
         Body.Children.Add(Gap(cards, 22, left: -5, right: -5));
@@ -48,14 +52,21 @@ public partial class MainWindow
     }
 
     private static Border Tool(string glyph, string title, string desc, string label, Action action,
-                               string color, string fill, bool primary = false)
+                               string color, string fill, bool primary = false, Action? quick = null)
     {
         var details = Text(desc, 14, Muted, top: 10);
         details.LineHeight = 23;
         var panel = new DockPanel();
         var button = Gap(ActionButton(label, action, primary ? "Primary" : ""), 24);
-        DockPanel.SetDock(button, Dock.Bottom);
-        panel.Children.Add(button);
+        var actions = Stack(button);
+        if (quick != null)
+        {
+            var secondary = Gap(ActionButton("快速扫描", quick, "Link"), 4);
+            secondary.ToolTip = "只检查第一层的旧临时文件和崩溃转储";
+            actions.Children.Add(secondary);
+        }
+        DockPanel.SetDock(actions, Dock.Bottom);
+        panel.Children.Add(actions);
         panel.Children.Add(Stack(Badge(glyph, color, fill, 48), Text(title, 19, bold: true, top: 18), details));
         return Gap(Card(panel), left: 5, right: 5);
     }
