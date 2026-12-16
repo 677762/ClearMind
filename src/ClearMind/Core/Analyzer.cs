@@ -30,7 +30,7 @@ internal static class Analyzer
                     if (token.IsCancellationRequested) break;
                     if (Environment.TickCount64 - lastUpdate > 100)
                     {
-                        progress?.Report(new(count,skipped,bytes));
+                        progress?.Report(new(count, skipped, bytes));
                         lastUpdate = Environment.TickCount64;
                     }
                     try

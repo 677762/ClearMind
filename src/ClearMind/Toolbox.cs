@@ -14,16 +14,7 @@ public partial class MainWindow
         try
         {
             var drive = new DriveInfo(Path.GetPathRoot(engine.Root)!);
-            var total = drive.TotalSize;
-            var free = drive.AvailableFreeSpace;
-            var used = total - free;
-            var fraction = (double)used / total;
-            var caption = Row(Gap(Badge("\uEDA2", size: 40), right: 12), Text($"本地磁盘  ({drive.Name[..2]})", 18, bold:true));
-            var available = Row(Text("可用  ", 14, Muted), Text(Size(free), 24, Teal, true), Text($"   /   {Size(total)}", 15, Muted));
-            Body.Children.Add(Card(Stack(
-                Split(caption, available),
-                Gap(Bar(fraction, height:12), 23, bottom:16),
-                Split(Text($"已用 {Size(used)}   ·   {fraction:P0}", 14, Muted), Text("扫描不会删除文件", 14, Teal))), padding:26));
+            Body.Children.Add(DiskCard(drive.Name[..2], drive.TotalSize, drive.AvailableFreeSpace));
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
         {
@@ -32,23 +23,36 @@ public partial class MainWindow
 
         var cards = new UniformGrid { Columns = 3 };
         cards.Children.Add(Tool("\uE74D", "磁盘清理", "检查旧临时文件和崩溃转储，逐项核对后再清理。", "开始扫描", () => { Go(Page.Clean); Scan(); }, Teal, "#DFF6F0", true));
-        cards.Children.Add(Gap(Tool("\uE9D2", "空间分析", "查看文件夹里最大的 20 个文件，在资源管理器中定位。", "选择文件夹", () => { Go(Page.Analyze); PickFolder(); }, Blue, "#E6F1FD"), left:5,right:5));
+        cards.Children.Add(Gap(Tool("\uE9D2", "空间分析", "查看文件夹里最大的 20 个文件，在资源管理器中定位。", "选择文件夹", () => { Go(Page.Analyze); PickFolder(); }, Blue, "#E6F1FD"), left: 5, right: 5));
         cards.Children.Add(Tool("\uE721", "文件鉴定", "了解单个文件的可能用途、判断依据和删除影响。", "选择文件", () => { Go(Page.Inspect); PickFile(); }, Purple, "#F0EBFE"));
-        Body.Children.Add(Gap(cards,22,left:-5,right:-5));
-        Body.Children.Add(Gap(Row(Gap(Badge("\uE72E",Muted,"Transparent",28),right:3),
-            Text("文件信息仅在本机处理，无需登录或联网。", 13, Muted)),20));
+        Body.Children.Add(Gap(cards, 22, left: -5, right: -5));
+        Body.Children.Add(Gap(Row(Gap(Badge("\uE72E", Muted, "Transparent", 28), right: 3),
+            Text("文件信息仅在本机处理，无需登录或联网。", 13, Muted)), 20));
+    }
+
+    internal static Border DiskCard(string name, long total, long free)
+    {
+        if (total <= 0 || free < 0 || free > total) throw new IOException();
+        var used = total - free;
+        var fraction = (double)used / total;
+        var caption = Row(Gap(Badge("\uEDA2", size: 40), right: 12), Text($"本地磁盘  ({name})", 18, bold: true));
+        var available = Row(Text("可用  ", 14, Muted), Text(Size(free), 24, Teal, true), Text($"   /   {Size(total)}", 15, Muted));
+        return Card(Stack(
+            Split(caption, available),
+            Gap(Bar(fraction, height: 12), 23, bottom: 16),
+            Split(Text($"已用 {Size(used)}   ·   {fraction:P0}", 14, Muted), Text("扫描不会删除文件", 14, Teal))), padding: 26);
     }
 
     private static Border Tool(string glyph, string title, string desc, string label, Action action,
                                string color, string fill, bool primary = false)
     {
-        var details = Text(desc, 14, Muted, top:10);
+        var details = Text(desc, 14, Muted, top: 10);
         details.LineHeight = 23;
         var panel = new DockPanel();
         var button = Gap(ActionButton(label, action, primary ? "Primary" : ""), 24);
         DockPanel.SetDock(button, Dock.Bottom);
         panel.Children.Add(button);
-        panel.Children.Add(Stack(Badge(glyph,color,fill,48), Text(title,19,bold:true,top:18),details));
-        return Gap(Card(panel),left:5,right:5);
+        panel.Children.Add(Stack(Badge(glyph, color, fill, 48), Text(title, 19, bold: true, top: 18), details));
+        return Gap(Card(panel), left: 5, right: 5);
     }
 }

@@ -23,6 +23,13 @@ public partial class MainWindow : Window
     internal MainWindow(string local)
     {
         InitializeComponent();
+        var area = SystemParameters.WorkArea;
+        if (area.Width > 0 && area.Height > 0)
+        {
+            MinHeight = Math.Min(MinHeight, area.Height);
+            Height = Math.Min(Height, area.Height);
+            Width = Math.Min(Width, area.Width);
+        }
         tabs = Navigation.Children.OfType<RadioButton>().ToArray();
         storage = new(local);
         engine = new(local, () => storage.Load().ProtectedPaths);
@@ -41,6 +48,7 @@ public partial class MainWindow : Window
         if (args is ["--scan"])
         {
             previewOnly = true;
+            Title = "净空 ClearMind · 只读预览";
             Go(Page.Clean);
             Scan();
         }
@@ -63,7 +71,7 @@ public partial class MainWindow : Window
     private void SelectPage(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not RadioButton tab || running != null) return;
-        switch ((Page)Array.IndexOf(tabs,tab))
+        switch ((Page)Array.IndexOf(tabs, tab))
         {
             case Page.Home: ShowHome(); break;
             case Page.Clean: ShowClean(); break;
@@ -87,7 +95,7 @@ public partial class MainWindow : Window
 
     private void Alert(string message) => MessageBox.Show(this, message, "净空", MessageBoxButton.OK, MessageBoxImage.Information);
 
-    private async Task<T?> Run<T>(string title, string message, Func<CancellationToken, IProgress<ProgressInfo>, T> operation) where T: class
+    private async Task<T?> Run<T>(string title, string message, Func<CancellationToken, IProgress<ProgressInfo>, T> operation) where T : class
     {
         if (running != null) return null;
         using var cts = new CancellationTokenSource();
@@ -96,8 +104,8 @@ public partial class MainWindow : Window
         Header(title, message);
         var button = ActionButton("停止", () => { cts.Cancel(); Subtitle.Text = "正在停止…"; }, "Neutral");
         Actions.Children.Add(button);
-        var status = Text("正在准备…", 16, bold:true);
-        Body.Children.Add(Card(Stack(status, Gap(new ProgressBar { IsIndeterminate = true, Height = 6, Foreground = Paint(Teal) },24))));
+        var status = Text("正在准备…", 16, bold: true);
+        Body.Children.Add(Card(Stack(status, Gap(new ProgressBar { IsIndeterminate = true, Height = 6, Foreground = Paint(Teal) }, 24))));
         var progress = new Progress<ProgressInfo>(p =>
         {
             if (running == cts) status.Text = $"已处理 {p.Examined:N0} 项　·　跳过 {p.Skipped:N0} 项　·　{Size(p.Bytes)}";

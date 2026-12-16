@@ -15,10 +15,16 @@ internal static class Ui
     }
 
     internal static TextBlock Text(string value, double size = 14, string color = Ink, bool bold = false, int top = 0) =>
-        new() { Text = value, FontSize = size, Foreground = Paint(color),
-                FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, top, 0, 0),
-                TextWrapping = TextWrapping.Wrap };
+        new()
+        {
+            Text = value,
+            FontSize = size,
+            Foreground = Paint(color),
+            FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, top, 0, 0),
+            TextWrapping = TextWrapping.Wrap
+        };
 
     internal static StackPanel Stack(params UIElement[] children)
     {
@@ -51,14 +57,19 @@ internal static class Ui
     }
 
     internal static Border Card(UIElement content, int top = 0, int padding = 22) =>
-        new() { Child = content, Padding = new Thickness(padding), Margin = new Thickness(0,top,0,0),
-                Style = (Style)Application.Current.FindResource("Card") };
+        new()
+        {
+            Child = content,
+            Padding = new Thickness(padding),
+            Margin = new Thickness(0, top, 0, 0),
+            Style = (Style)Application.Current.FindResource("Card")
+        };
 
     internal static Button ActionButton(string title, Action action, string style = "", int left = 0)
     {
-        var button = new Button { Content = title, Margin = new Thickness(left,0,0,0), VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Content = title, Margin = new Thickness(left, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         if (style.Length > 0) button.Style = (Style)Application.Current.FindResource(style);
-        button.Click += (_,_) => action();
+        button.Click += (_, _) => action();
         return button;
     }
 
@@ -67,8 +78,15 @@ internal static class Ui
         var icon = Text(glyph, size * .52, color);
         icon.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
         icon.HorizontalAlignment = HorizontalAlignment.Center;
-        return new Border { CornerRadius = new CornerRadius(12), Width = size, Height = size,
-            HorizontalAlignment = HorizontalAlignment.Left, Background = Paint(fill), Child = icon };
+        return new Border
+        {
+            CornerRadius = new CornerRadius(12),
+            Width = size,
+            Height = size,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Background = Paint(fill),
+            Child = icon
+        };
     }
 
     internal static FrameworkElement Bar(double fraction, string color = Teal, int height = 10)

@@ -137,7 +137,8 @@ internal static class LocalFiles
             throw new BoundaryException("链接、云占位或非普通文件，已跳过");
         if (!GetStandard(handle, 1, out var standard, (uint)Marshal.SizeOf<StandardInfo>()))
             throw new Win32Exception();
-        if (standard.DeletePending != 0 || standard.Directory != 0 || standard.EndOfFile < 0)
+        if (standard.DeletePending != 0 || standard.Directory != 0 || standard.EndOfFile < 0 ||
+            info.WriteTime < 0 || info.WriteTime > DateTime.MaxValue.ToFileTimeUtc())
             throw new BoundaryException("文件状态异常");
         return new Stamp(Identity(handle), standard.EndOfFile, info.WriteTime, info.ChangeTime,
                          info.CreationTime, info.Attributes, standard.Links);

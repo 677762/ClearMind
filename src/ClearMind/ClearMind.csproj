@@ -9,6 +9,7 @@
     <Version>0.1.0-preview.1</Version>
     <Authors>ClearMind</Authors>
     <Product>净空 ClearMind</Product>
+    <ApplicationIcon>ClearMind.ico</ApplicationIcon>
     <Description>Windows 11 本地磁盘工具箱</Description>
     <DebugType>embedded</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=/ClearMind</PathMap>

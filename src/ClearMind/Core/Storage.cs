@@ -25,7 +25,13 @@ internal sealed class Storage(string local)
     }
 
     internal void Save(Settings settings) => Write(Options, settings);
-    internal List<Summary> List() => Read<List<Summary>>(History) ?? [];
+    internal List<Summary> List()
+    {
+        var rows = Read<List<Summary>>(History) ?? [];
+        if (rows.Count > 200 || rows.Any(row => row is null || row.Rules is null))
+            throw new InvalidDataException("清理记录无效");
+        return rows;
+    }
     internal void Append(Summary summary)
     {
         if (!Load().KeepHistory) return;

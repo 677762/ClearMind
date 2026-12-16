@@ -16,13 +16,13 @@ internal sealed partial class Cleaner
     {
         lock (gate)
         {
-            if (!ReferenceEquals(source,current)) throw new InvalidOperationException();
+            if (!ReferenceEquals(source, current)) throw new InvalidOperationException();
             var selected = new HashSet<Entry>(selection, ReferenceEqualityComparer.Instance);
             var items = source.Items.Where(selected.Contains).ToArray();
             if (items.Length == 0 || items.Length != selected.Count ||
-                items.Select(item=>item.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=items.Length)
+                items.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != items.Length)
                 throw new InvalidOperationException();
-            return prepared = new Batch(source,Array.AsReadOnly(items));
+            return prepared = new Batch(source, Array.AsReadOnly(items));
         }
     }
 
@@ -38,8 +38,8 @@ internal sealed partial class Cleaner
         }
 
         var issues = new List<string>();
-        int success=0, skipped=0, failed=0;
-        long bytes=0;
+        int success = 0, skipped = 0, failed = 0;
+        long bytes = 0;
         var before = FreeBytes();
         foreach (var item in batch.Items)
         {
@@ -60,12 +60,12 @@ internal sealed partial class Cleaner
                 failed++;
                 issues.Add($"失败 · {ex.Message}　{item.Path}");
             }
-            progress?.Report(new(success+skipped+failed, skipped, bytes));
+            progress?.Report(new(success + skipped + failed, skipped, bytes));
         }
         var after = FreeBytes();
-        int pending = batch.Items.Count-success-skipped-failed;
-        return new(new(clock.GetLocalNow(),Catalog.Version,batch.Items.Count,success,skipped,failed,pending,bytes,after-before),
-                   batch.Items.Sum(e=>e.Metadata.Length),issues.AsReadOnly());
+        int pending = batch.Items.Count - success - skipped - failed;
+        return new(new(clock.GetLocalNow(), Catalog.Version, batch.Items.Count, success, skipped, failed, pending, bytes, after - before),
+                   batch.Items.Sum(e => e.Metadata.Length), issues.AsReadOnly());
     }
 
     private long? FreeBytes()

@@ -23,13 +23,13 @@ internal sealed partial class Cleaner
 
     internal void Invalidate()
     {
-        lock (gate) { current = null; generation++; }
+        lock (gate) { current = null; prepared = null; generation++; }
     }
 
     internal ScanResult Scan(CancellationToken token = default, IProgress<ProgressInfo>? progress = null)
     {
         int session;
-        lock (gate) { current = null; session = ++generation; }
+        lock (gate) { current = null; prepared = null; session = ++generation; }
         var started = clock.GetUtcNow().UtcDateTime;
         var exclusions = protections();
         var results = new List<Entry>();
@@ -66,7 +66,7 @@ internal sealed partial class Cleaner
             }
         }
         token.ThrowIfCancellationRequested();
-        results.Sort((a,b) => b.Metadata.Length.CompareTo(a.Metadata.Length));
+        results.Sort((a, b) => b.Metadata.Length.CompareTo(a.Metadata.Length));
         var scan = new ScanResult(started, results.AsReadOnly(), examined, skipped, issues.AsReadOnly());
         lock (gate) if (generation == session) current = scan;
         return scan;

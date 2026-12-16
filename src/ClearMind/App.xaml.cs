@@ -27,7 +27,7 @@ public partial class App : Application
         }
         catch (Exception ex) when (LocalFiles.Expected(ex))
         {
-            MessageBox.Show("无法确认当前用户的本地应用数据目录。为保护文件，本次不启动清理。","净空");
+            MessageBox.Show("无法确认当前用户的本地应用数据目录。为保护文件，本次不启动清理。", "净空");
             Shutdown(1);
         }
     }
